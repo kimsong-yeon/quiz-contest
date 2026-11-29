@@ -1,0 +1,25 @@
+# 환경 변수(오픈라우터 키, Supabase secret 키, DB 비밀번호) - 절대 커밋하지 않음
+.env
+.env.*
+!.env.example
+
+# Next.js / Node
+node_modules/
+.next/
+out/
+build/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+
+# 로그와 OS 파일
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# 클로드 개인 설정(공유용 .claude/agents, .claude/skills, .claude/commands는 커밋함)
+.claude/settings.local.json
+
+# 클로드 대화 기록과 제출용 zip - 저장소에 넣지 않음(공고 4.1절 6번)
+*.zip
