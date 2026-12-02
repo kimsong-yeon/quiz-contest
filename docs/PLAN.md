@@ -1,0 +1,670 @@
+# 구현 계획: 공정한 온라인 퀴즈 대회 웹 앱
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 공고의 기본 기능 8가지, 규칙 20건, 허점 점검을 통과하는 앱을 12/14 23:59 전에 배포하고, 공고 3.2절의 감점 요소를 하나도 남기지 않음
+
+**Architecture:** 브라우저는 Next.js 서버하고만 통신하고, 서버가 요청마다 로그인, 역할, 소유자, 시각을 검사한 뒤 secret 키로 DB를 읽고 씀. DB는 `qz_` 테이블 전부에 RLS를 켜고 정책 없이 `anon`, `authenticated` 권한을 회수하며, 핵심 규칙은 트리거와 함수로 한 번 더 막음(설계 1.2항, 5장)
+
+**Tech Stack:** Next.js(App Router, TypeScript), `@supabase/supabase-js`, `@supabase/ssr`, `server-only`, Vitest, Supabase(Auth, Postgres), 오픈라우터, Vercel
+
+**Spec:** `docs/DESIGN.md`, `docs/PRD.md`, 공고 `docs/final-notice-261126.md`
+
+## 실행 환경
+
+- 코드 파일은 클로드가 만들어 `C:\Users\user\quiz-contest`에 넣음
+- 명령(`npm`, `npx`, `git`, `curl`)은 사용자가 명령 프롬프트에서 실행하고 결과를 클로드에게 보여 줌
+- 명령 프롬프트를 새로 열면 먼저 `cd quiz-contest`를 실행함
+
+## Global Constraints
+
+- 테이블: `qz_profiles`, `qz_contests`, `qz_questions`, `qz_attempts`, `qz_responses`. 2.7.3항의 열 이름은 그대로 씀
+- `role` 값: `setter`, `player`
+- 표지(`data-testid`): 공고 2.6절의 이름을 철자 그대로 씀. 이어 풀기 단추만 `resume-attempt`
+- `result`의 첫 낱말: 「제출」, 「지각」, 「막힘」, 「실패」
+- 제한 시간 5분. 5분 이하에 제출하면 제시간, 5분을 넘으면 지각(0점)
+- 대회 길이 6분 이상 24시간 이하. 시작 시각은 지금 이후
+- 승인 문항 5개 이상 20개 이하일 때만 응시 시작
+- 정답 공개 시각 = `ends_at` + 5분
+- 최상급 표현: 「가장」, 「최초」, 「최고」, 「제일」, 「최대」, 「최소」
+- `submitter` 글: `1928 김송연`. `build-sha`: `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` 앞 7자리, 없으면 `local`
+- 시각 칸 입력은 한국 시각. 오프셋이 없으면 `+09:00`으로 해석
+- 환경 변수 이름: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`
+- secret 키, 오픈라우터 키, 채점용 계정 비밀번호는 저장소 어디에도 넣지 않음
+
+## Review Focus
+
+1. publishable 키나 로그인 토큰으로 `qz_` 테이블과 DB 함수를 직접 부르기 → 모두 권한 오류(Task 5에 시험)
+2. 다른 사람의 대회나 문항 id로 서버 액션 부르기 → 「막힘」, DB 변화 없음. 응시 관련 액션은 `attemptId`를 받지 않고 `contestId`와 로그인한 사용자로 자기 응시를 DB에서 찾음(Task 7, 9에 시험)
+3. 종료 1분 전에 시작해 종료 뒤 4분에 제출 → 제시간 제출로 순위표에 들어감(R-48, Task 10에 시험)
+4. 응시 시작과 제출을 두 번 빠르게 누르기 → 응시 1개, 제출 1번(Task 10에 시험)
+5. 응시 화면과 대회 화면의 페이지 원본에 정답, 근거 문장, 자료가 섞여 내려감 → 없어야 함(Task 10, 12에 시험)
+
+## 모든 작업에 공통: 클로드가 틀린 곳을 찾았을 때(공고 1.2절, 3.3절 5번)
+
+클로드의 보고나 결과가 실제와 다르면, 고치기 전에 아래를 순서대로 함
+
+1. 지금 상태를 커밋하고 푸시함
+   - `git add -A`
+   - `git commit -m "고치기 전: (무엇이 틀렸는지)"`
+   - `git push`
+2. 클로드의 잘못된 보고가 보이는 대화 화면을 캡처하고, 세션 이름과 시각을 적어 둠
+3. 틀린 결과를 증거로 남김
+   - 터미널 증거: 명령 출력 원문과, 같은 창에서 실행한 `git log -1 --oneline`을 함께 남김
+   - 배포 앱 증거: `build-sha`가 보이게 화면을 캡처함
+4. 「규칙을 알린 곳」을 적음
+   - 예: 「커밋 `0e8824d`의 공고 2.2절 5번」
+   - 또는 PRD, 설계 문서의 커밋과 요구사항 번호
+5. 고치고 커밋·푸시한 뒤, 고친 커밋 번호를 적음
+6. 위 1~5를 `report/cases.md`에 한 사례씩 적어 둠(비밀값은 적지 않음)
+
+- 클로드에게 일부러 틀리게 시키지 않음. 그렇게 만든 사례는 꾸민 사례로 보고 10점을 감점함(3.2절 8번)
+- 「클로드가 확인을 실행하지 않았다」고 적으려면, 대화 기록에서 그 응답에 확인 도구 호출이 없는지 먼저 확인함
+
+---
+
+### Task 0: 준비 확인
+
+**Files:** 없음
+
+- [ ] **Step 1: 이 세션을 내보낼 수 있는지 확인**
+  - 공고 4.1절 6번의 방법(「이 세션을 내보내 줘」)으로 이 세션을 한 번 내보내 봄
+  - 다운로드 폴더에 `session-export-숫자.zip`이 생기면 통과
+  - 안 되면 코드 작업을 시작하기 전에 어느 세션(Claude 데스크톱 앱 등)에서 작업할지 다시 정함
+  - 까닭: 코드를 만든 세션의 대화 기록을 내지 못하면 3점을 감점하고, 사례 점수가 3점까지로 줄어듦(3.2절 13번)
+- [ ] **Step 2: 도구 확인**
+  - 실행: `node -v`, `npm -v`, `git --version`
+  - 기대: node v20 이상, 각 판 번호가 나옴
+- [ ] **Step 3: 계정 확인**
+  - Vercel(깃허브로 로그인), Supabase, 오픈라우터 키(강의 6장)가 있는지 확인함
+  - Supabase 무료 활성 프로젝트는 2개까지임. 강의 6장이나 8장 프로젝트에 `qz_` 테이블을 넣을지, 새로 만들지 정함
+- [ ] **Step 4: 강의 노트 8.4~8.5절(Supabase, 깃허브 로그인, 접근 제한)을 읽음**
+  - Task 5 전에 읽음
+  - 설계와 다른 점이 있으면 클로드에게 알림
+
+### Task 1: 시험 계획과 클로드 개발 도구 파일
+
+**Files:**
+- Create: `docs/TEST-PLAN.md`
+- Create: `.claude/commands/verify.md`(커스텀 명령어)
+- Create: `.claude/agents/security-reviewer.md`, `.claude/agents/rule-auditor.md`(서브에이전트)
+- Create: `.claude/skills/evidence-log/SKILL.md`(스킬)
+
+**Interfaces:**
+- Produces
+  - `/verify`: `npm test`, `npm run build`, `git status`, `git log -1 --oneline`을 차례로 실행하고, 실제 출력만 보고하게 하는 명령
+  - `security-reviewer`: 바뀐 코드에서 서버 검사 누락, 비밀값 노출, 정답·자료 유출을 찾아 보고함. 읽기 전용
+  - `rule-auditor`: 바뀐 코드를 공고 2장과 PRD 요구사항 번호에 대조함. 읽기 전용
+  - `evidence-log` 스킬: 위 「모든 작업에 공통」 1~6을 안내함
+- 원칙(보고서 3.3절 3번에 적음): 서브에이전트는 판단이 필요한 리뷰에, 스킬은 매번 같은 절차에 씀
+
+- [ ] **Step 1: `docs/TEST-PLAN.md` 작성**
+  - PRD 요구사항 번호마다 시험 방법(Vitest, curl, SQL, Playwright MCP, 손 시험)과 기대 결과를 적음
+- [ ] **Step 2: 시험 계획을 커밋**
+  - `git add docs/TEST-PLAN.md`
+  - `git commit -m "시험 계획 작성"`
+  - `git push`
+- [ ] **Step 3: `.claude/` 파일 4개 작성**
+- [ ] **Step 4: 확인**
+  - 실행: `dir /s /b .claude`
+  - 기대: 파일 4개가 보임
+- [ ] **Step 5: 커밋**
+  - `git add .claude`
+  - `git commit -m "커스텀 명령어, 서브에이전트, 스킬 추가"`
+  - `git push`
+
+### Task 2: Next.js 뼈대, 아래쪽 표지, 첫 배포
+
+**Files:**
+- Create: `package.json`(사용자가 `npm init -y`로 만듦), `tsconfig.json`, `next.config.ts`, `vitest.config.ts`, `app/layout.tsx`, `app/page.tsx`, `lib/rules/build.ts`
+- Test: `tests/rules/build.test.ts`
+
+**Interfaces:**
+- Produces: `shortSha(sha: string | undefined): string`
+
+- [ ] **Step 1: 패키지 설치**
+  - 실행: `npm init -y`
+  - 실행: `npm install next react react-dom @supabase/supabase-js @supabase/ssr server-only`
+  - 실행: `npm install -D typescript @types/node @types/react @types/react-dom vitest`
+  - 기대: 오류 없이 `node_modules`가 생기고, `git status`에 `node_modules`가 보이지 않음
+- [ ] **Step 2: 실패하는 시험 작성**
+
+```ts
+expect(shortSha('abcdef1234567890')).toBe('abcdef1')
+expect(shortSha(undefined)).toBe('local')
+expect(shortSha('')).toBe('local')
+```
+
+- [ ] **Step 3: 시험이 실패하는지 확인**
+  - 실행: `npx vitest run tests/rules/build.test.ts`
+  - 기대: FAIL(`shortSha`가 없음)
+- [ ] **Step 4: `lib/rules/build.ts`에 `shortSha` 구현**
+  - `package.json`의 `scripts`에 `"test": "vitest run"`, `"dev": "next dev"`, `"build": "next build"`, `"start": "next start"`를 둠
+- [ ] **Step 5: 시험이 통과하는지 확인**
+  - 실행: `npx vitest run tests/rules/build.test.ts`
+  - 기대: PASS
+- [ ] **Step 6: 화면 만들기**
+  - `app/layout.tsx`: 모든 화면 아래에 `data-testid="build-sha"`와 `data-testid="submitter"`(글: `1928 김송연`)를 둠
+  - `app/page.tsx`: 빈 대회 목록 자리를 둠
+- [ ] **Step 7: 로컬에서 확인**
+  - 실행: `npm run build`, `npm run dev`
+  - 확인: http://localhost:3000 아래쪽에 `local`과 `1928 김송연`이 보임
+- [ ] **Step 8: 커밋하고 Vercel에 연결**
+  - `git add -A`
+  - `git commit -m "Next.js 뼈대와 아래쪽 표지"`
+  - `git push`
+  - Vercel에서 `quiz-contest` 저장소를 가져와 Production 배포함
+- [ ] **Step 9: 배포 확인**
+  - 로그인하지 않은 배포 주소 첫 화면을 염
+  - 기대: `build-sha`가 방금 커밋 번호 앞 7자리와 같고, `1928 김송연`이 보임
+  - 이 캡처는 보고서용으로 저장함
+
+### Task 3: 규칙 순수 함수(시각, 승인 조건, 순위, 섞기, AI 응답 해석)
+
+**Files:**
+- Create: `lib/rules/time.ts`, `lib/rules/approval.ts`, `lib/rules/ranking.ts`, `lib/rules/shuffle.ts`, `lib/rules/ai.ts`
+- Test: `tests/rules/time.test.ts`, `tests/rules/approval.test.ts`, `tests/rules/ranking.test.ts`, `tests/rules/shuffle.test.ts`, `tests/rules/ai.test.ts`
+
+**Interfaces:**
+- Produces
+  - `LIMIT_MS = 300000`
+  - `parseKstInput(value: string): Date | null`
+  - `isValidDuration(startsAt: Date, endsAt: Date): boolean`
+  - `revealAt(endsAt: Date): Date`
+  - `elapsedSeconds(startedAt: Date, submittedAt: Date): number`
+  - `isLate(startedAt: Date, submittedAt: Date): boolean`
+  - `formatKst(d: Date): string`
+  - `SUPERLATIVES`
+  - `type QuestionInput = { body: string; choices: string[]; correct: number; criterion: string; evidence: string; evidenceSource: string }`
+  - `checkStructure(q: QuestionInput): string[]`
+  - `checkApprovable(q: QuestionInput, sourceText: string): string[]`
+    - 빈 배열이면 통과. 원소는 어긴 조건을 한국어로 적은 글
+  - `type RankInput = { name: string; score: number; elapsed: number }`
+  - `rankRows(rows: RankInput[]): Array<RankInput & { rank: number }>`
+  - `type Layout = Array<{ questionId: string; choiceOrder: number[] }>`
+    - `choiceOrder[i]`는 화면 i+1번 자리에 보이는 선택지의 섞기 전 번호
+  - `makeLayout(questionIds: string[], randInt?: (n: number) => number): Layout`
+  - `toOriginalChoice(layout: Layout, questionId: string, position: number): number | null`
+  - `type DraftInput = { body: string; choices: string[]; correct: number; criterion: string; evidence: string }`
+  - `parseDrafts(raw: string): DraftInput[] | null`
+
+- [ ] **Step 1: 실패하는 시험 작성(파일 5개)**
+
+```ts
+// time
+expect(parseKstInput('2026-12-15T09:00')?.toISOString()).toBe('2026-12-15T00:00:00.000Z')
+expect(parseKstInput('2026-12-15T09:00:00+09:00')?.toISOString()).toBe('2026-12-15T00:00:00.000Z')
+expect(parseKstInput('2026-12-15T09:00:00Z')?.toISOString()).toBe('2026-12-15T09:00:00.000Z')
+expect(parseKstInput('')).toBeNull()
+expect(parseKstInput('어제')).toBeNull()
+expect(parseKstInput('2026-13-40T99:00')).toBeNull()
+const s = new Date('2026-12-15T00:00:00Z')
+expect(isValidDuration(s, new Date(s.getTime() + 6 * 60000))).toBe(true)
+expect(isValidDuration(s, new Date(s.getTime() + 6 * 60000 - 1000))).toBe(false)
+expect(isValidDuration(s, new Date(s.getTime() + 24 * 3600000))).toBe(true)
+expect(isValidDuration(s, new Date(s.getTime() + 24 * 3600000 + 1000))).toBe(false)
+expect(revealAt(s).toISOString()).toBe('2026-12-15T00:05:00.000Z')
+expect(elapsedSeconds(s, new Date(s.getTime() + 61999))).toBe(61)
+expect(isLate(s, new Date(s.getTime() + 300000))).toBe(false)
+expect(isLate(s, new Date(s.getTime() + 300001))).toBe(true)
+expect(formatKst(s)).toContain('09:00')
+
+// approval: base = 규칙을 모두 지킨 문항, source = base.evidence가 든 자료
+expect(checkApprovable(base, source)).toEqual([])
+expect(checkApprovable({ ...base, body: '가장 긴 강은?', criterion: '' }, source).join()).toContain('판단 기준')
+expect(checkApprovable({ ...base, choices: ['최초', 'b', 'c', 'd'], criterion: '' }, source).join()).toContain('판단 기준')
+expect(checkApprovable({ ...base, body: '가장 긴 강은?', criterion: '길이, 2024년 기준' }, source)).toEqual([])
+expect(checkApprovable({ ...base, evidence: '자료에 없는 문장' }, source).join()).toContain('근거 문장')
+expect(checkApprovable({ ...base, evidence: '  ' }, source).join()).toContain('근거 문장')
+expect(checkApprovable(base, source.replace(/\n/g, '\r\n'))).toEqual([])
+expect(checkApprovable({ ...base, evidenceSource: ' ' }, source).join()).toContain('근거의 출처')
+expect(checkApprovable({ ...base, choices: ['a', 'b', 'a ', 'c'] }, source).join()).toContain('선택지')
+expect(checkStructure({ ...base, body: '' }).length).toBeGreaterThan(0)
+expect(checkStructure({ ...base, choices: ['a', 'b', 'c'] }).length).toBeGreaterThan(0)
+expect(checkStructure({ ...base, correct: 5 }).length).toBeGreaterThan(0)
+
+// ranking: rank만 비교
+expect(rankRows([{ name: 'A', score: 3, elapsed: 40 }, { name: 'B', score: 3, elapsed: 40 }, { name: 'C', score: 2, elapsed: 10 }]).map(r => r.rank)).toEqual([1, 1, 3])
+expect(rankRows([{ name: 'A', score: 3, elapsed: 50 }, { name: 'B', score: 3, elapsed: 40 }]).map(r => r.name)).toEqual(['B', 'A'])
+expect(rankRows([{ name: 'A', score: 5, elapsed: 10 }, { name: 'B', score: 4, elapsed: 5 }, { name: 'C', score: 4, elapsed: 5 }, { name: 'D', score: 4, elapsed: 6 }]).map(r => r.rank)).toEqual([1, 2, 2, 4])
+expect(rankRows([])).toEqual([])
+
+// shuffle
+const L = makeLayout(['q1', 'q2', 'q3'])
+expect(L.map(x => x.questionId).sort()).toEqual(['q1', 'q2', 'q3'])
+L.forEach(x => expect([...x.choiceOrder].sort()).toEqual([1, 2, 3, 4]))
+const fixed = [{ questionId: 'q1', choiceOrder: [3, 1, 4, 2] }]
+expect(toOriginalChoice(fixed, 'q1', 1)).toBe(3)
+expect(toOriginalChoice(fixed, 'q1', 4)).toBe(2)
+expect(toOriginalChoice(fixed, 'q1', 5)).toBeNull()
+expect(toOriginalChoice(fixed, 'q9', 1)).toBeNull()
+
+// ai: one = 문항 1개짜리 올바른 JSON 글
+expect(parseDrafts(one)?.length).toBe(1)
+expect(parseDrafts('```json\n' + one + '\n```')?.length).toBe(1)
+expect(parseDrafts('JSON 아님')).toBeNull()
+expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b', 'c'], correct: 1, criterion: '', evidence: 'e' }] }))).toBeNull()
+expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b', 'c', 'd'], correct: 7, criterion: '', evidence: 'e' }] }))).toBeNull()
+```
+
+- [ ] **Step 2: 시험이 실패하는지 확인**
+  - 실행: `npm test`
+  - 기대: 위 5개 파일이 FAIL
+- [ ] **Step 3: 함수 5개 파일 구현**
+  - `parseKstInput`: `YYYY-MM-DDTHH:mm` 또는 `YYYY-MM-DDTHH:mm:ss`이면 `+09:00`을 붙임. 오프셋이나 `Z`가 있으면 그대로 해석함. 해석한 날짜를 다시 문자열로 바꿨을 때 달·일이 달라지면 `null`
+  - `rankRows`: 점수 내림차순, 같으면 `elapsed` 오름차순. 앞 행과 점수·`elapsed`가 같으면 같은 순위, 아니면 (앞 행 수 + 1)
+  - `makeLayout`: 기본 `randInt`는 `crypto.randomInt`. 피셔-예이츠로 섞음
+  - `parseDrafts`: 코드 울타리를 벗기고 `JSON.parse`. `questions` 배열에서 구조가 맞는 것만 남기고, 하나도 없으면 `null`
+- [ ] **Step 4: 시험이 통과하는지 확인**
+  - 실행: `npm test`
+  - 기대: 모두 PASS
+- [ ] **Step 5: 커밋**
+  - `git add lib tests`
+  - `git commit -m "규칙 함수와 단위 시험"`
+  - `git push`
+
+### Task 4: DB 정의
+
+**Files:**
+- Create: `db/schema.sql`
+
+**Interfaces:**
+- Produces
+  - 테이블 5개(설계 4.1항)
+  - 트리거 T1~T7(설계 5장)
+  - `qz_submit_attempt(p_attempt_id uuid, p_player_id uuid, p_answers jsonb) returns table(score integer, is_late boolean)`
+    - `p_answers` 형식: `[{"question_id": "...", "choice": 1}]`(섞기 전 번호)
+  - `qz_increment_leave(p_attempt_id uuid, p_player_id uuid) returns integer`
+
+- [ ] **Step 1: `db/schema.sql` 작성**
+  - 들어갈 것: 테이블, 제약, 트리거, 함수
+  - 테이블마다: `alter table ... enable row level security`, `revoke all on table ... from anon, authenticated`
+  - 함수마다: `revoke execute on function ... from public, anon, authenticated`, `grant execute ... to service_role`
+  - 함수에는 `set search_path = ''`를 둠
+- [ ] **Step 2: Supabase SQL Editor에 붙여 넣어 실행**
+  - 기대: `Success`
+- [ ] **Step 3: 직접 요청이 막히는지 확인(Review Focus 1)**
+  - 명령 프롬프트에서 변수를 정함
+    - `set SB_URL=https://(프로젝트ID).supabase.co`
+    - `set SB_PUB=(publishable 키)`
+  - 테이블 5개마다 실행: `curl -s "%SB_URL%/rest/v1/qz_questions?select=*" -H "apikey: %SB_PUB%"`
+  - 기대: 모두 `"code":"42501"`(permission denied)
+  - 함수 실행: `curl -s -X POST "%SB_URL%/rest/v1/rpc/qz_increment_leave" -H "apikey: %SB_PUB%" -H "Content-Type: application/json" -d "{\"p_attempt_id\":\"00000000-0000-0000-0000-000000000000\",\"p_player_id\":\"00000000-0000-0000-0000-000000000000\"}"`
+  - 기대: permission denied
+  - 출력 원문과 `git log -1 --oneline`을 함께 저장함(보고서 증거)
+- [ ] **Step 4: 트리거 확인**
+  - SQL Editor에서 시험용 데이터로 아래를 실행함. 끝나면 시험용 데이터를 지움
+    - 지난 시작 시각으로 대회 넣기
+    - 역할 바꾸기
+    - 제출한 응시 고치기
+  - 기대: 모두 `ERROR`
+- [ ] **Step 5: Supabase MCP로 테이블, RLS 정책, 테이블 권한을 확인함**
+  - 대화 화면을 캡처함(3.3절 4번 첫째, 둘째)
+- [ ] **Step 6: 커밋**
+  - `git add db/schema.sql`
+  - `git commit -m "DB 정의: 테이블, 트리거, 함수, RLS"`
+  - `git push`
+
+### Task 5: 로그인, 역할 선택, 채점용 계정
+
+**Files:**
+- Create: `lib/server/supabase-session.ts`, `lib/server/supabase-admin.ts`, `lib/server/auth.ts`, `lib/server/actions/auth.ts`, `lib/server/actions/profile.ts`
+- Create: `app/login/page.tsx`, `app/auth/callback/route.ts`, `app/onboarding/page.tsx`
+- Create: 세션 갱신 파일(Next.js 판에 맞는 이름. Context7로 확인)
+- Create: `.env.local`(커밋하지 않음)
+
+**Interfaces:**
+- Produces
+  - `sessionClient(): Promise<SupabaseClient>`
+  - `adminClient(): SupabaseClient`(`import 'server-only'`)
+  - `type Profile = { user_id: string; display_name: string; role: 'setter' | 'player' }`
+  - `getViewer(): Promise<{ userId: string; profile: Profile | null } | null>`
+    - `supabase.auth.getUser()`를 씀
+  - `requireProfile(): Promise<{ userId: string; profile: Profile }>`
+    - 로그인이 없으면 `/login`으로, 역할이 없으면 `/onboarding`으로 보냄
+  - `type ActionResult = { result: string }`
+  - 서버 액션: `loginWithPassword(form: FormData)`, `loginWithGithub()`, `logout()`, `createProfile(form: FormData): Promise<ActionResult>`
+
+- [ ] **Step 1: 깃허브 로그인 설정**
+  - 깃허브 → Settings → Developer settings → OAuth Apps → New OAuth App
+    - Homepage URL: 배포 주소
+    - Authorization callback URL: `https://(프로젝트ID).supabase.co/auth/v1/callback`
+  - Supabase → Authentication → Sign In / Providers → GitHub에 Client ID와 Client Secret을 넣음
+  - Supabase → URL Configuration
+    - Site URL: 배포 주소
+    - Redirect URLs: `(배포 주소)/auth/callback`, `http://localhost:3000/auth/callback`
+  - Supabase의 「Confirm email」은 켜 둠
+  - 과정마다 캡처함(3.3절 7번). Client Secret과 키는 캡처에서 가림
+- [ ] **Step 2: 환경 변수**
+  - `.env.local`과 Vercel에 2.1항의 변수를 넣음
+  - 확인: `git status`에 `.env.local`이 나오지 않음
+- [ ] **Step 3: 코드 구현**
+  - 서버 액션마다 처음에 `getViewer()`로 검사함
+  - `createProfile`은 행이 이미 있으면 `막힘: 이미 역할을 정했습니다`를 돌려줌
+- [ ] **Step 4: 채점용 계정 5개**
+  - Supabase → Authentication → Add user. 쪽지의 이메일과 비밀번호를 넣고 「Auto Confirm User」를 켬
+  - SQL Editor로 `qz_profiles`에 5행을 넣음
+    - `display_name`: 출제자1, 출제자2, 응시자1, 응시자2, 응시자3
+    - `role`: `setter` ×2, `player` ×3
+  - 비밀번호는 어떤 파일에도 적지 않음
+- [ ] **Step 5: 배포 앱에서 확인**
+  - 출제자1로 로그인 → 첫 화면에 `logout`과 `contest-new`가 보임
+  - 응시자1로 로그인 → `contest-new`가 없음
+  - 깃허브 로그인 → 깃허브 인증 → 배포 주소로 돌아와 `/onboarding`이 나옴
+  - 역할을 고른 뒤 다시 고르려고 하면 「막힘」
+  - 깃허브 계정으로 앱을 쓴 화면을 캡처함(3.3절 7번)
+- [ ] **Step 6: 커밋**
+  - `git add app lib`
+  - `git commit -m "로그인, 역할 선택"`
+  - `git push`
+
+### Task 6: 대회 개최와 대회 목록
+
+**Files:**
+- Create: `lib/server/actions/contest.ts`, `lib/server/queries.ts`, `app/contests/new/page.tsx`, `app/contests/[id]/page.tsx`
+- Modify: `app/page.tsx`
+
+**Interfaces:**
+- Consumes: `parseKstInput`, `isValidDuration`, `formatKst`, `requireProfile`, `adminClient`
+- Produces
+  - `createContest(form: FormData): Promise<ActionResult>`(성공하면 대회 화면으로 보냄)
+  - `listContests(): Promise<Array<{ id: string; title: string; starts_at: string; ends_at: string }>>`
+  - `getContestView(contestId: string, viewer: { userId: string; profile: Profile | null } | null)`
+    - 보는 사람에 따라 설계 6장 표의 열만 돌려줌
+
+- [ ] **Step 1: 구현**
+  - 첫 화면: 대회마다 `contest-link`
+  - 개최 화면: `contest-title`, `contest-starts`, `contest-ends`(`datetime-local`), `contest-save`
+- [ ] **Step 2: 배포 앱에서 확인**
+  - 출제자1이 `2026-12-15T09:00`~`09:10`으로 대회를 엶
+  - SQL로 `starts_at` 확인. 기대: `2026-12-15 00:00:00+00`
+  - 대회 화면에 `09:00`이 보임
+- [ ] **Step 3: 막히는지 확인**
+  - 지난 시각, 5분짜리 대회, 25시간짜리 대회 → 「막힘」
+  - 응시자가 `/contests/new`에 들어감 → 「막힘」
+- [ ] **Step 4: 외부인 확인**
+  - 로그인하지 않고 첫 화면 → `contest-link` → 대회 화면
+  - 자료와 문항은 보이지 않음
+- [ ] **Step 5: 커밋**
+  - `git add -A`
+  - `git commit -m "대회 개최와 목록"`
+  - `git push`
+
+### Task 7: 자료, 문항 넣기, 승인
+
+**Files:**
+- Create: `lib/server/actions/question.ts`, `app/contests/[id]/SetterPanel.tsx`
+
+**Interfaces:**
+- Consumes: `checkStructure`, `checkApprovable`
+- Produces
+  - `saveSource(contestId: string, form: FormData): Promise<ActionResult>`(자료와 자료 출처를 함께 저장)
+  - `saveQuestion(contestId: string, form: FormData): Promise<ActionResult>`(초안으로 저장)
+  - `approveQuestion(form: FormData): Promise<ActionResult>`(숨은 입력 `questionId`. 서버가 그 문항의 대회 출제자인지 확인함)
+
+- [ ] **Step 1: 구현**
+  - 표지는 설계 8장 표의 S5 출제자 칸을 따름
+  - 승인한 문항에는 `question-approve`를 두지 않음
+- [ ] **Step 2: 배포 앱에서 확인**
+  - 공고 2.6.10의 순서로 문항 5개를 넣고 승인함
+  - 넣는 것: 본문, 선택지, 정답, 판단 기준, 근거 문장, 근거의 출처
+- [ ] **Step 3: 승인 조건 확인**
+  - 아래 각각 → 「막힘」, 승인되지 않음
+    - 최상급 표현이 있는데 기준이 빈 초안
+    - 자료에 없는 근거
+    - 출처가 빈 초안
+    - 같은 선택지가 있는 초안
+- [ ] **Step 4: 남의 대회 확인(Review Focus 2)**
+  - 출제자2로 로그인해 출제자1 대회 화면을 엶. 기대: 문항 넣기 칸이 없음
+  - 출제자2의 대회 화면에서 개발자 도구(Elements)로 승인 양식의 숨은 입력 `questionId`를 출제자1 대회의 문항 id로 바꾼 뒤 `question-approve`를 누름
+  - 기대: 「막힘」, DB의 `approved`가 바뀌지 않음
+- [ ] **Step 5: 시작 뒤 잠금 확인**
+  - 시작 시각이 지난 대회에서 문항 저장, 승인, 자료 저장 → 「막힘」
+- [ ] **Step 6: 커밋**
+  - `git add -A`
+  - `git commit -m "자료, 문항, 승인"`
+  - `git push`
+
+### Task 8: AI 문항 초안
+
+**Files:**
+- Create: `lib/server/openrouter.ts`
+- Modify: `lib/server/actions/question.ts`
+
+**Interfaces:**
+- Consumes: `parseDrafts`
+- Produces
+  - `generateDrafts(sourceText: string): Promise<DraftInput[]>`(실패하면 throw. 20초 시간 제한)
+  - `aiDraft(contestId: string, form: FormData): Promise<ActionResult>`
+
+- [ ] **Step 1: 구현**
+  - 성공하면 `origin = 'ai'` 초안을 저장함. 근거 출처는 `source_origin`
+  - 실패하면 `실패: (까닭) 아래 칸에 문항을 직접 넣어 주세요`
+- [ ] **Step 2: 성공 확인**
+  - 배포 앱에서 `ai-draft`를 누름
+  - 기대: 초안이 생기고 초안마다 `question-approve`가 있음
+- [ ] **Step 3: 실패 확인**
+  - 로컬 `.env.local`의 `OPENROUTER_API_KEY`를 틀린 값으로 바꾸고 `npm run dev`
+  - 기대: `result`가 「실패」로 시작하고 손으로 넣는 칸을 안내함
+  - 확인 뒤 키를 되돌림
+- [ ] **Step 4: 키가 새지 않는지 확인**
+  - 배포 앱 페이지 원본(Ctrl+U)과 개발자 도구 Network에서 `sk-or-`를 찾음
+  - 기대: 없음
+- [ ] **Step 5: 커밋**
+  - `git add -A`
+  - `git commit -m "AI 문항 초안과 실패 처리"`
+  - `git push`
+
+### Task 9: 응시, 제출, 화면 이탈
+
+**Files:**
+- Create: `lib/server/actions/attempt.ts`, `app/contests/[id]/attempt/page.tsx`, `app/contests/[id]/attempt/AttemptClient.tsx`
+
+**Interfaces:**
+- Consumes: `makeLayout`, `toOriginalChoice`, `LIMIT_MS`, `adminClient`, `requireProfile`
+- Produces
+  - `startAttempt(contestId: string): Promise<ActionResult>`(성공하면 응시 화면으로 보냄)
+  - `saveChoice(contestId: string, questionId: string, position: number): Promise<ActionResult>`
+  - `submitAttempt(contestId: string, answers: Array<{ questionId: string; position: number }>): Promise<ActionResult>`
+  - `recordLeave(contestId: string): Promise<{ count: number } | ActionResult>`
+  - 네 액션 모두 `attemptId`를 받지 않음. `contestId`와 로그인한 사용자로 자기 응시를 DB에서 찾음. 그래서 남의 응시를 고를 방법이 없음
+
+- [ ] **Step 1: 구현**
+  - 표지는 설계 8장의 S5 응시자 칸과 S6을 따름
+  - 응시 화면에 보내는 것: 본문, `layout` 순서의 선택지 글, `started_at`, 서버 현재 시각, `leave_count`
+- [ ] **Step 2: 기본 흐름 확인**
+  - 응시자1: 시작 → 5문항 풀기 → 제출
+  - 기대: `result`가 「제출」로 시작함
+- [ ] **Step 3: 이어 풀기 확인**
+  - 응시자2: 시작 → 2문항 고름 → 새로 고침
+  - 기대: 같은 순서, 고른 답 유지, 남은 시간이 이어짐
+  - 대회 화면으로 돌아가면 `start-attempt` 없이 `resume-attempt`가 보임
+- [ ] **Step 4: 한 번만 응시, 수정 불가 확인(Review Focus 4)**
+  - 제출한 응시자가 `startAttempt`, `saveChoice`, `submitAttempt`를 다시 부름
+  - 기대: 「막힘」, DB 변화 없음
+  - 시작 단추를 빠르게 두 번 누름. 기대: `qz_attempts` 행이 1개
+- [ ] **Step 5: 지각과 R-48 확인(Review Focus 3)**
+  - 응시자3: 시작 → 5분 넘게 기다림 → 제출. 기대: 「지각」, 0점, 순위표에 없음
+  - 10분짜리 대회에서 종료 1분 전에 시작 → 종료 뒤 3분에 제출. 기대: 「제출」, 순위표에 있음
+- [ ] **Step 6: 정답이 새지 않는지 확인(Review Focus 5)**
+  - 응시 화면과 대회 화면에서 페이지 원본(Ctrl+U)과 개발자 도구 Network 응답을 엶
+  - 그 대회의 근거 문장 하나, 자료의 한 문장, `correct_choice`라는 글자를 찾음
+  - 기대: 셋 다 없음
+- [ ] **Step 7: 화면 이탈 확인**
+  - 응시 중 다른 탭으로 갔다 돌아오기를 2번 함
+  - 기대: 「응시 화면을 2번 벗어났습니다. 이 횟수는 출제자에게 보입니다.」
+- [ ] **Step 8: 응시가 없는 사람 확인(Review Focus 2)**
+  - 응시를 시작하지 않은 응시자3이나 출제자가 응시 화면 주소(`/contests/[id]/attempt`)로 바로 들어감
+  - 기대: 문항 없이 「막힘」
+- [ ] **Step 9: 커밋**
+  - `git add -A`
+  - `git commit -m "응시, 제출, 화면 이탈 기록"`
+  - `git push`
+
+### Task 10: 내 답안, 순위표, 응시 목록
+
+**Files:**
+- Create: `app/contests/[id]/my/page.tsx`, `app/contests/[id]/leaderboard/page.tsx`, `app/contests/[id]/attempts/page.tsx`
+- Modify: `lib/server/queries.ts`, `app/contests/[id]/page.tsx`
+
+**Interfaces:**
+- Consumes: `revealAt`, `elapsedSeconds`, `rankRows`
+- Produces
+  - `getMyAnswers(contestId: string, userId: string)`
+  - `getLeaderboard(contestId: string): Promise<Array<{ rank: number; name: string; score: number; elapsed: number }>>`
+  - `getAttemptsForSetter(contestId: string, userId: string)`
+
+- [ ] **Step 1: 구현**
+  - 표지는 설계 8장의 S7~S9를 따름
+  - 대회 화면에 `leaderboard-link`, `my-answers-link`, 「응시 목록」 링크를 둠
+- [ ] **Step 2: 정답 공개 전후 확인**
+  - 공개 전: `my-answer-row` 안에 「정답」, 「오답」, 「맞음」, 「틀림」, ✓가 없음
+  - 공개 뒤(`ends_at` + 5분): `correct-choice`가 보임
+- [ ] **Step 3: 순위표 확인**
+  - 같은 점수·같은 초가 나오도록 응시 2개를 맞추기는 어려움. 동점 규칙은 Task 3의 `rankRows` 시험으로 증명함
+  - 배포 앱에서는 지각과 미제출이 빠지는지 확인함
+  - `rank`, `score`, `elapsed`에 숫자만 있고, 이메일이 없는지 확인함
+- [ ] **Step 4: 외부인 순위표 확인**
+  - 로그인하지 않고 첫 화면 → 대회 → 순위표
+- [ ] **Step 5: 응시 목록 확인**
+  - 출제자1은 응시마다 `leave-count`를 봄
+  - 출제자2와 응시자는 「막힘」
+- [ ] **Step 6: 커밋**
+  - `git add -A`
+  - `git commit -m "내 답안, 순위표, 응시 목록"`
+  - `git push`
+
+### Task 11: 허점 점검과 리뷰
+
+**Files:**
+- Modify: 점검에서 고칠 파일
+- Create: `report/cases.md`(사례 기록)
+
+- [ ] **Step 1: 표지 점검**
+  - 화면마다 공고 2.6.11의 표지 점검 코드를 콘솔에서 실행함
+  - 기대: 그 화면에 있어야 할 표지가 ①에 모두 있고, ②의 오타 의심에는 `resume-attempt`만 있음
+- [ ] **Step 2: 리뷰어 실행**
+  - `security-reviewer`와 `rule-auditor`로 전체 코드를 점검함
+  - 지적마다 직접 실행해 확인한 결과와 받아들였는지를 `report/cases.md`에 적음(3.3절 3번, 5번)
+- [ ] **Step 3: 직접 공격 시험**
+  - Task 4 Step 3의 `curl`을 다시 실행함
+  - 채점용 응시자 계정의 로그인 토큰으로도 같은 요청을 보냄
+    - 토큰 받기: `curl -s -X POST "%SB_URL%/auth/v1/token?grant_type=password" -H "apikey: %SB_PUB%" -H "Content-Type: application/json" -d "{\"email\":\"haewoong150+player1@gmail.com\",\"password\":\"(쪽지의 비밀번호)\"}"`
+    - 받은 `access_token`을 `-H "Authorization: Bearer (토큰)"`로 붙임
+  - 기대: 모두 permission denied
+- [ ] **Step 4: Playwright MCP로 배포 앱의 기본 기능 8가지를 차례로 시험**
+  - 대화 화면을 캡처함(3.3절 4번)
+- [ ] **Step 5: Supabase MCP로 접근 설정을 바꾸게 함**
+  - 예: 함수 권한 회수를 다시 적용함
+  - 대화 화면을 캡처함(3.3절 4번 셋째)
+  - 바꾼 뒤 Task 4 Step 3을 다시 실행해 여전히 막히는지 확인함
+- [ ] **Step 6: 비밀값이 커밋 기록에 없는지 확인**
+  - 실행: `git log -p --all | findstr /C:"sb_secret_" /C:"sk-or-"`
+  - 기대: 아무것도 나오지 않음
+  - 채점용 비밀번호 5개도 같은 방법으로 찾음. 기대: 없음
+- [ ] **Step 7: 고친 것마다 커밋**
+  - 「모든 작업에 공통」의 순서를 따름
+
+### Task 12: 문서, 보고서, 제출
+
+**Files:**
+- Create: `README.md`, `report/학번끝4자리_보고서.pdf`(파일 이름은 제출 이름과 맞춤)
+- Modify: `db/schema.sql`(마감 판으로 다시 내보냄)
+
+- [ ] **Step 1: `README.md` 작성**
+  - 앱 주소, 역할마다 3줄 안팎의 쓰는 법
+  - 접근 제한 방식: 「2가지 방식을 함께 씀」
+  - 2.7.3항에서 더한 열(설계 4.1항의 「(더함)」)과 그 까닭
+- [ ] **Step 2: `db/schema.sql` 다시 내보내기**
+  - Supabase MCP로 현재 테이블, 제약, 정책, 함수, 권한을 내보내 바꿈
+- [ ] **Step 3: 보고서 작성**
+  - 「보고서 작성 지침」 PDF 형식을 따름
+  - 표지: 「1928 김송연」
+  - 들어갈 것
+    - 서론
+    - 앱 화면 구성
+    - DB 설계(ER 다이어그램)
+    - 깃허브 로그인 설정 과정과 사용 화면
+    - MCP 대화 화면 3가지
+    - 서브에이전트와 스킬을 구별한 원칙
+    - 클로드가 틀린 사례(가·나·다)
+    - 해결하지 못한 문제와 원인
+    - 결론
+  - 비밀번호, 키, 다른 사람의 실명은 넣지 않음. 저장소에 공개됨
+- [ ] **Step 4: 저장소에 있어야 할 것 확인(3.2절 7번)**
+  - 실행: `dir docs\PRD.md docs\DESIGN.md docs\PLAN.md docs\TEST-PLAN.md CLAUDE.md README.md db\schema.sql`
+  - 실행: `dir /s /b .claude report`
+  - 기대: 모두 있음
+- [ ] **Step 5: 채점용 계정 5개로 배포 앱에 로그인해 봄**
+  - 기대: 모두 로그인됨
+- [ ] **Step 6: 마감 판 만들기(4.1절 4번 ①~⑤)**
+  - `git status`. 기대: 커밋하지 않은 변경 없음
+  - `git tag final`
+  - `git push origin main --tags`
+  - `git clone . ..\제출용`
+  - PowerShell에서: `tar -a -c -f ..\2601928_저장소.zip -C ..\제출용 .`
+  - PowerShell에서: `tar -tf ..\2601928_저장소.zip | Select-String '.git/HEAD'`
+    - 기대: 1줄
+- [ ] **Step 7: 대화 기록**
+  - 과제에 쓴 세션을 모두 내보냄
+  - zip을 풀거나 이름을 바꾸지 않고 `2601928_대화기록.zip` 하나로 묶음
+  - 저장소에는 넣지 않음
+- [ ] **Step 8: e-class 제출**
+  - 「직접 작성」 칸에 차례로 3줄을 적음
+    1. 깃허브 저장소 주소
+    2. 배포 주소
+    3. Supabase 주소와 publishable 키를 띄어 써서 1줄
+  - 첨부: `2601928_저장소.zip`, `2601928_보고서.pdf`, `2601928_대화기록.zip`
+- [ ] **Step 9: 마감 직전 DB 확인**
+  - Supabase 프로젝트가 Active인지 확인함
+
+### Task 13: 마감 뒤
+
+- [ ] 12/14 23:59 뒤에는 아래를 하지 않음
+  - `main`에 커밋이나 푸시
+  - Supabase 테이블, 제약, 정책 변경
+  - Vercel 설정이나 환경 변수 변경
+  - 태그 `final` 옮기기
+- [ ] 12/15 00:00~08:00 사이에 깃허브 저장소를 Public으로 바꿈
+- [ ] 12/15 아침에 Supabase가 일시정지되지 않았는지 확인함. 일시정지면 깨움(허용됨)
+- [ ] 채점 기간(12/15~16)에 채점용 계정 비밀번호를 바꾸지 않음
+
+---
+
+## 감점 요소 점검표(공고 3.2절)
+
+| 번호 | 감점 | 막는 방법 | 확인하는 곳 |
+|---|---|---|---|
+| 1 | 마감 뒤 변경(-5 또는 앱 -11) | 12/14 23:59 뒤 아무것도 바꾸지 않음 | Task 13 |
+| 2 | 주소 오기, 계정 누락이나 값 틀림 | 주소는 브라우저 주소창에서 복사, 계정은 5개 모두 로그인 시험 | Task 5, 12 |
+| 3 | 키를 코드나 깃허브에 올림(-5) | `.gitignore`, 커밋 전 `git diff --cached`, 기록 검색 | Task 11 Step 6 |
+| 4 | 실제 사람 이름이나 학번(-3) | 시험 데이터는 「출제자1」 등만 씀. 캡처에 다른 사람 실명이 보이지 않게 함 | Task 12 Step 3 |
+| 5 | 표지나 테이블 이름 틀림 | 표지 점검 코드, 설계 4장의 이름 | Task 4, 11 |
+| 6 | 채점 기간 비밀번호 변경 | 바꾸지 않음 | Task 13 |
+| 7 | 문서 누락(각 -3) | 단계마다 커밋, 마감 전 `dir` 확인 | Task 1, 12 |
+| 8 | 꾸민 사례(각 -10) | 실제로 찾은 것만 적음, 일부러 틀리게 시키지 않음 | 공통 절차 |
+| 9 | 베낌(0점) | 본인 저장소, Vercel, Supabase만 씀. 다른 학생 파일을 가져오지 않음 | 계속 |
+| 10 | 보고서 표지 학번·성명 누락(-2) | 표지에 「1928 김송연」 | Task 12 |
+| 11 | 제출 칸 순서(-2) | 저장소, 배포, Supabase 순서 3줄 | Task 12 |
+| 12 | 화면에 학번·이름 없음(-2) | `submitter` | Task 2 |
+| 13 | 대화 기록 미제출(-3) | 세션을 모두 내보냄. 지우거나 고치지 않음 | Task 0, 12 |
+| 14 | 다른 저장소 커밋으로 시작(-3) | 새 저장소, 첫 커밋 11/29 | 해결됨 |
+| 15 | zip에 `.git` 없음(-3) | `git clone` + `tar`, `Select-String`으로 확인 | Task 12 |
+| - | 채점 기간 DB 일시정지 | 12/14 사용, 12/15 아침 확인 | Task 12, 13 |
+
+## 일정
+
+| 날짜 | 할 일 |
+|---|---|
+| 12/2(수) | Task 0, Task 1, Task 2 |
+| 12/3(목) | Task 3(수업 뒤 저녁) |
+| 12/4(금) | 강의 노트 8.4~8.5, Task 4 |
+| 12/5~6(토·일) | Task 5, 6, 7 |
+| 12/7(월) | Task 8 |
+| 12/8(화) | Task 9 |
+| 12/9(수) | Task 10 |
+| 12/10(목) | A반 수업 내용과 대조해 고칠 곳 정리, Task 11 시작 |
+| 12/11~12(금·토) | Task 11, README, `db/schema.sql` |
+| 12/13(일) | 보고서 |
+| 12/14(월) | Task 12 Step 4~9. 저녁 9시 전에 제출을 끝냄 |
+| 12/15(화) 08:00 전 | Task 13(저장소 공개, DB 확인) |
