@@ -16,7 +16,6 @@
     "url": "git+https://github.com/kimsong-yeon/quiz-contest.git"
   },
   "license": "ISC",
-  "type": "commonjs",
   "bugs": {
     "url": "https://github.com/kimsong-yeon/quiz-contest/issues"
   },
