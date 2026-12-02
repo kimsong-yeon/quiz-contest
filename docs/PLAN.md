@@ -88,9 +88,16 @@
   - 결과(2026-12-02, 코드 모드 세션)
     - 깃허브: `gh auth status`로 `kimsong-yeon` 로그인 확인함. 저장소 `kimsong-yeon/quiz-contest`는 PRIVATE, 기본 브랜치 `main`
     - Vercel: 사용자 답변으로 계정 있음(깃허브 로그인). 클로드는 확인하지 않음(이 컴퓨터에 `vercel` 명령 없음)
-    - Supabase: 새 프로젝트를 만들기로 정함. 사용자가 대시보드에서 만듦(아직 안 함)
-      - Region: Northeast Asia (Seoul)
+    - Supabase: 사용자가 새 프로젝트를 만듦(2026-12-02)
+      - 이름 `quiz-contest`, Region: Northeast Asia (Seoul)
+      - 주소: `https://fhcsghdahvlbbgvahpkq.supabase.co`
+      - 만들 때 설정
+        - Enable Data API: 켬
+        - Grant API access to new tables automatically: 끔 → 새 테이블에 `anon`, `authenticated`, `service_role` 권한이 저절로 생기지 않음. 그래서 `db/schema.sql`에서 `service_role`에 필요한 테이블·함수 권한을 명시적으로 줌(Task 4 Step 1)
+        - Enable RLS on new tables automatically: 켬. `db/schema.sql`에서도 테이블마다 RLS를 명시적으로 켬
       - DB 비밀번호는 비밀번호 관리자에만 둠(앱은 쓰지 않음, 설계 2.1항)
+      - 클로드는 대시보드를 열어 확인하지 않음(사용자 답변)
+    - Vercel 함수 리전: 서울(`icn1`)로 맞춤. DB와 같은 지역이라 요청마다 오가는 시간이 짧음. `vercel.json`의 `regions`로 정함(Task 2)
     - 오픈라우터: 새 키를 만들어야 함. 사용자가 만들어 Task 5 Step 2에서 `.env.local`과 Vercel에 직접 넣음(아직 안 함)
     - Supabase MCP, Playwright MCP: 이 프로젝트에 아직 설정되지 않음(`claude mcp list` → 없음). Task 4 Step 5 전에 설정함
 - [ ] **Step 4: 강의 노트 8.4~8.5절(Supabase, 깃허브 로그인, 접근 제한)을 읽음**
@@ -131,7 +138,7 @@
 ### Task 2: Next.js 뼈대, 아래쪽 표지, 첫 배포
 
 **Files:**
-- Create: `package.json`(사용자가 `npm init -y`로 만듦), `tsconfig.json`, `next.config.ts`, `vitest.config.ts`, `app/layout.tsx`, `app/page.tsx`, `lib/rules/build.ts`
+- Create: `package.json`(`npm init -y`로 만듦), `tsconfig.json`, `next.config.ts`, `vitest.config.ts`, `vercel.json`(함수 리전 `icn1`), `app/layout.tsx`, `app/page.tsx`, `lib/rules/build.ts`
 - Test: `tests/rules/build.test.ts`
 
 **Interfaces:**
@@ -294,7 +301,11 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
 - [ ] **Step 1: `db/schema.sql` 작성**
   - 들어갈 것: 테이블, 제약, 트리거, 함수
   - 테이블마다: `alter table ... enable row level security`, `revoke all on table ... from anon, authenticated`
+  - 테이블마다 `service_role`에 서버가 쓰는 권한만 명시적으로 줌: `grant select, insert, update, delete on table ... to service_role`
+    - 까닭: 프로젝트를 만들 때 「Grant API access to new tables automatically」를 껐으므로, 주지 않으면 서버(secret 키)도 테이블을 읽지 못함(Task 0 Step 3)
+    - `truncate`, `references`, `trigger`는 주지 않음
   - 함수마다: `revoke execute on function ... from public, anon, authenticated`, `grant execute ... to service_role`
+  - 트리거 함수는 `service_role`에도 실행 권한을 주지 않음(트리거로만 실행됨)
   - 함수에는 `set search_path = ''`를 둠
 - [ ] **Step 2: Supabase SQL Editor에 붙여 넣어 실행**
   - 기대: `Success`

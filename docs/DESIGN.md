@@ -186,6 +186,8 @@ DB 함수(서버만 부름)
 DB 권한
 
 - `qz_` 테이블 5개: RLS 켬, 정책 없음, `anon`과 `authenticated`의 테이블 권한 모두 회수
+- `service_role`에는 `select`, `insert`, `update`, `delete`만 명시적으로 줌
+  - 프로젝트에서 「Grant API access to new tables automatically」를 껐기 때문에, 주지 않으면 서버도 읽고 쓸 수 없음(PLAN Task 0 Step 3)
 - `public` 스키마에 뷰를 만들지 않음. 뷰는 RLS를 건너뛸 수 있고 기본으로 `anon`에게 열림
 - 마감 판의 정의는 `db/schema.sql`로 내보냄(공고 2.7.2)
 
