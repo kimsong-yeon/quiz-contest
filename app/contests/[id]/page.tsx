@@ -1,11 +1,13 @@
 // S5 대회 화면(공고 2.2절 3번, 2.6.1, 설계 6장·8장). 외부인도 볼 수 있음
 // 모두에게: 대회 이름, 시작·종료 시각(한국 시각)
-// 그 대회의 출제자에게만: 자료와 자료 출처. 문항 넣기와 승인은 Task 7에서 붙임
+// 그 대회의 출제자에게만: 자료, 자료 출처, 문항(정답, 근거 포함), 문항 넣기와 승인(SetterPanel)
+//   다른 출제자, 응시자, 외부인에게는 getContestView가 이 데이터를 아예 돌려주지 않음
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getViewer } from '../../../lib/server/auth'
 import { getContestView } from '../../../lib/server/queries'
 import { formatKst } from '../../../lib/rules/time'
+import SetterPanel from './SetterPanel'
 
 export default async function ContestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -13,7 +15,7 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
   const view = await getContestView(id, viewer)
   if (!view) notFound()
 
-  const { contest, audience, setterData } = view
+  const { contest, audience, started, setterData } = view
 
   return (
     <>
@@ -27,15 +29,13 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
       <p>시각은 모두 한국 시각입니다.</p>
 
       {audience === 'owner' && setterData && (
-        <section>
-          <h2>자료(출제자만 봄)</h2>
-          {setterData.source_text === '' ? (
-            <p>아직 자료가 없습니다.</p>
-          ) : (
-            <pre style={{ whiteSpace: 'pre-wrap' }}>{setterData.source_text}</pre>
-          )}
-          {setterData.source_origin !== '' && <p>출처: {setterData.source_origin}</p>}
-        </section>
+        <SetterPanel
+          contestId={contest.id}
+          sourceText={setterData.source_text}
+          sourceOrigin={setterData.source_origin}
+          questions={setterData.questions}
+          started={started}
+        />
       )}
 
       <p>

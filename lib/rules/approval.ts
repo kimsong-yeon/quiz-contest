@@ -14,9 +14,15 @@ export type QuestionInput = {
   evidenceSource: string
 }
 
-// 줄바꿈을 \n으로 맞추고 앞뒤 공백을 뺌
-function norm(s: string | null | undefined): string {
+// 줄바꿈을 \n으로 맞추고 앞뒤 공백을 뺌. 저장하기 전에도 이 함수로 정리함
+export function norm(s: string | null | undefined): string {
   return (s ?? '').replace(/\r\n?/g, '\n').trim()
+}
+
+// 근거 문장이 자료 안에 글자 그대로 들어 있는지(빈 근거는 false)
+export function containsEvidence(sourceText: string, evidence: string): boolean {
+  const e = norm(evidence)
+  return e !== '' && norm(sourceText).includes(e)
 }
 
 // 저장(question-save)할 때 보는 구조: 본문, 선택지 4개, 정답 1~4, 길이 상한
@@ -56,7 +62,7 @@ export function checkApprovable(q: QuestionInput, sourceText: string): string[] 
   const evidence = norm(q.evidence)
   if (evidence === '') {
     errors.push('근거 문장을 넣어 주세요')
-  } else if (!norm(sourceText).includes(evidence)) {
+  } else if (!containsEvidence(sourceText, evidence)) {
     errors.push('근거 문장이 대회의 자료에 그대로 들어 있지 않습니다')
   }
 

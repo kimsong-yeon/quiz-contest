@@ -692,9 +692,39 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - `saveQuestion(contestId: string, form: FormData): Promise<ActionResult>`(초안으로 저장)
   - `approveQuestion(form: FormData): Promise<ActionResult>`(숨은 입력 `questionId`. 서버가 그 문항의 대회 출제자인지 확인함)
 
-- [ ] **Step 1: 구현**
+- [x] **Step 1: 구현**
   - 표지는 설계 8장 표의 S5 출제자 칸을 따름
   - 승인한 문항에는 `question-approve`를 두지 않음
+  - 결과(2026-12-03)
+    - 만든 파일
+      - `lib/rules/question.ts`(`questionFromForm`, `parseSourceInput`, `missingEvidence`, 상한 상수)와 시험 `tests/rules/question.test.ts`
+        - 시험을 먼저 쓰고 실패(불러올 파일 없음)를 본 뒤 구현함
+      - `lib/rules/approval.ts`: `norm`을 내보내고 `containsEvidence`를 더함. 검사 내용은 그대로(기존 시험 8개 통과)
+      - `lib/server/actions/question.ts`(`saveSource`, `saveQuestion`, `approveQuestion`), `app/contests/[id]/SetterPanel.tsx`
+      - `lib/server/queries.ts`: 그 대회의 출제자일 때만 문항 전체(정답, 기준, 근거)를 돌려주고, 시작 여부(`started`)를 더함
+    - 정한 것(작업 전에 사용자에게 알림)
+      - 승인한 문항은 대회마다 20개까지. 승인 취소 단추가 없으므로 21번째 승인을 막아 응시를 시작할 수 없는 대회가 생기지 않게 함
+      - 문항(초안 포함)은 대회마다 100개까지(설계 10장)
+      - 자료를 바꿀 때 이미 승인한 문항의 근거 문장이 새 자료에 없으면 자료 저장을 막음. 「근거 문장이 자료에 없으면 승인할 수 없음」이 승인 뒤에도 깨지지 않게 함. DB에는 이 검사가 없고 서버만 함
+      - 자료 칸과 문항 칸을 한 양식에 둠. `source-save`는 자료만 저장하고, `question-save`는 자료 칸이 바뀌었으면 자료도 함께 저장함(공고 2.6.4: 자료가 문항 저장과 함께 저장되면 `source-save`가 없어도 됨). 채점 프로그램이 `source-save`를 누르든 안 누르든 근거 문장 검사가 맞게 됨
+      - 정답 칸(`question-correct`)은 숫자를 넣는 칸. 서버는 「1」~「4」 한 글자만 받음
+      - 화면에 `result`는 하나만 두고 가장 최근 결과를 보임
+      - 시작한 대회에서는 출제자 칸의 입력 칸과 승인 단추를 숨김(2.4절의 숨김). 서버 액션과 DB(T3, T4)가 따로 막음
+      - 액션마다 처음에 로그인 → 출제자 → 대회 주인 → 시작 전을 DB에서 확인함. 숨은 입력 `contestId`, `questionId`는 믿지 않음
+      - 저장할 때 글은 줄바꿈을 `\n`으로 맞추고 앞뒤 공백을 뺌(승인 검사와 같은 `norm`)
+      - DB 오류 원문은 보이지 않음. T3·T4·T8이 거부하면 「막힘」, 그 밖은 「실패」
+    - 확인한 것(클로드가 실행함)
+      - `npx vitest run tests/rules/question.test.ts tests/rules/approval.test.ts` → 구현 전 실패, 구현 뒤 18개 통과
+      - `npm test` → 9개 파일, 62개 시험 통과
+      - `npm run build` → 성공
+      - 브라우저로 가는 파일(`.next/static`)에 `sb_secret_`, `SUPABASE_SECRET_KEY`, `openrouter`, `service_role`, `setter_id`, `qz_questions`, `qz_contests`가 0개
+      - 코드의 `data-testid`가 모두 공고 2.6.11 점검 코드의 목록에 있음
+      - 로컬(`npm run dev`, 로그인하지 않음)
+        - 서버 액션 우회(U): `curl`로 `saveSource`, `saveQuestion`, `approveQuestion`을 직접 부름 → 셋 다 `{"result":"막힘: 로그인이 필요합니다"}`. 그 뒤 문항 0행, 「Task6 시각 확인」 대회의 자료 0자(MCP로 길이만 읽음)
+        - 대회 화면에 `source-text`, `question-body`, `question-approve`, `result`, `correct_choice`가 0개
+    - 확인하지 않은 것: 출제자 칸을 실제로 쓰는 것, 승인 조건, 남의 대회, 시작 뒤 잠금. 비밀번호는 사용자가 넣으므로 배포 앱에서 함(Step 2~5)
+    - 함께 찾은 것: 설계 8장 S5의 `resume-attempt`는 공고 2.6.11 점검 코드의 목록에 없는 이름임(② 줄에 걸림). Task 9에서 이어 풀기 단추에는 표지를 붙이지 않거나 설계를 고침
+    - 커밋 순서: Step 2~5는 배포 앱에서 확인하므로, Step 6을 기다리지 않고 Step 1 코드를 지금 커밋함. 푸시(배포)는 사용자에게 확인받음
 - [ ] **Step 2: 배포 앱에서 확인**
   - 공고 2.6.10의 순서로 문항 5개를 넣고 승인함
   - 넣는 것: 본문, 선택지, 정답, 판단 기준, 근거 문장, 근거의 출처

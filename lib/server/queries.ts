@@ -9,12 +9,27 @@ import { contestAudience, isUuid, type Audience } from '../rules/contest'
 // 대회 이름, 시작·종료 시각: 외부인을 포함해 모두에게 보냄
 export type ContestSummary = { id: string; title: string; starts_at: string; ends_at: string }
 
-// 자료, 자료 출처: 그 대회의 출제자에게만 보냄
-export type ContestSetterData = { source_text: string; source_origin: string }
+// 문항 전체(정답, 판단 기준, 근거 포함): 그 대회의 출제자에게만 보냄
+export type SetterQuestion = {
+  id: string
+  body: string
+  choices: string[]
+  correct_choice: number
+  approved: boolean
+  criterion: string
+  evidence: string
+  evidence_source: string
+  origin: 'manual' | 'ai'
+}
+
+// 자료, 자료 출처, 문항: 그 대회의 출제자에게만 보냄
+export type ContestSetterData = { source_text: string; source_origin: string; questions: SetterQuestion[] }
 
 export type ContestView = {
   contest: ContestSummary
   audience: Audience
+  // 시작 시각이 지났는지(화면 표시용). 막는 판정은 서버 액션과 DB의 now()가 함
+  started: boolean
   setterData: ContestSetterData | null
 }
 
@@ -53,14 +68,28 @@ export async function getContestView(
     starts_at: row.starts_at,
     ends_at: row.ends_at,
   }
-  if (audience !== 'owner') return { contest, audience, setterData: null }
+  const started = new Date(row.starts_at).getTime() <= Date.now()
+  if (audience !== 'owner') return { contest, audience, started, setterData: null }
 
-  // 그 대회의 출제자일 때만 자료를 DB에서 꺼냄
+  // 그 대회의 출제자일 때만 자료와 문항을 DB에서 꺼냄
   const { data: src, error: srcError } = await adminClient()
     .from('qz_contests')
     .select('source_text, source_origin')
     .eq('id', contestId)
     .single()
   if (srcError) throw new Error('대회 자료를 읽지 못함')
-  return { contest, audience, setterData: src as ContestSetterData }
+  const { data: qs, error: qError } = await adminClient()
+    .from('qz_questions')
+    .select('id, body, choices, correct_choice, approved, criterion, evidence, evidence_source, origin')
+    .eq('contest_id', contestId)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+  if (qError) throw new Error('문항을 읽지 못함')
+  const s = src as { source_text: string; source_origin: string }
+  return {
+    contest,
+    audience,
+    started,
+    setterData: { source_text: s.source_text, source_origin: s.source_origin, questions: (qs ?? []) as SetterQuestion[] },
+  }
 }
