@@ -481,12 +481,25 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 1시간 뒤 토큰이 만료됐을 때 `proxy.ts`가 새로 받는지
     - 커밋 순서: Step 5는 배포된 앱에서 확인하므로, Step 6을 기다리지 않고 Step 3 코드를 지금 커밋함. 푸시(배포)는 사용자에게 확인받음
       - Step 6의 `git add app lib`로는 `proxy.ts`와 `tests/`가 빠지므로 이번 커밋에 함께 넣음
-- [ ] **Step 4: 채점용 계정 5개**
+- [x] **Step 4: 채점용 계정 5개**
   - Supabase → Authentication → Add user. 쪽지의 이메일과 비밀번호를 넣고 「Auto Confirm User」를 켬
   - SQL Editor로 `qz_profiles`에 5행을 넣음
     - `display_name`: 출제자1, 출제자2, 응시자1, 응시자2, 응시자3
     - `role`: `setter` ×2, `player` ×3
   - 비밀번호는 어떤 파일에도 적지 않음
+  - 결과(2026-12-03)
+    - 2026-12 Supabase 화면: Authentication → Users → 「Add user」 → 「Create new user」. 창 제목은 「Create a new user」, 칸은 Email address, User Password, 「Auto confirm user?」(처음부터 켜져 있음)
+      - 클로드가 앱 안 브라우저로 이 창을 열어 칸 이름만 읽고 아무것도 넣지 않고 닫음
+    - 계정 5개: 사용자가 크롬에서 직접 만듦. 비밀번호는 대화와 파일 어디에도 없음
+      - 만들기 전 확인 스크립트(secret 키로 읽기만 함): `auth 사용자 전체 0명`, `qz_profiles 전체 0행`
+        - 사용자 목록 화면의 「Total: 10 users (estimated)」는 추정치이고 실제는 0명이었음
+      - 만든 뒤: `auth 사용자 전체 5명`, 5개 모두 `계정 있음 메일 확인됨`
+    - `qz_profiles` 5행: 사용자가 「해」라고 한 뒤 클로드가 앱 안 브라우저의 SQL Editor(역할 `postgres`)에서 `db/seed-grading.sql`을 실행함
+      - 이메일로 `auth.users`의 `id`를 찾아 넣음. 사용자 번호를 손으로 옮겨 적지 않음
+      - 편집기에 넣은 글의 SHA-256이 파일과 같음(`30f9e02e…ff96e8e6`, 725자)
+      - 결과 5행: 출제자1·출제자2 `setter`, 응시자1·응시자2·응시자3 `player`
+      - 확인 스크립트: `qz_profiles 전체 5행`, 5개 모두 공고 4장 표의 표시 이름과 역할이 같음(「공고와 다름」 0개)
+    - 이 계정들로 실제 로그인되는지는 확인하지 않음(Step 5에서 사용자가 비밀번호를 넣어 확인함)
 - [ ] **Step 5: 배포 앱에서 확인**
   - 출제자1로 로그인 → 첫 화면에 `logout`과 `contest-new`가 보임
   - 응시자1로 로그인 → `contest-new`가 없음
