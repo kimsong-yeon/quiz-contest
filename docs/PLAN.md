@@ -446,9 +446,41 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 사용자가 올린 목록 화면으로 이름 5개, Type, Production을 확인함. Secret 값이 맞는지는 다음 배포에서 앱이 Supabase와 오픈라우터를 부르는지로 확인함(Step 5)
     - `git status --short` → 아무것도 나오지 않음. `git check-ignore -v .env.local` → `.gitignore:3:.env.*`
     - 넣은 변수는 다음 배포부터 적용됨. Vercel의 Redeploy 알림은 누르지 않고, Step 3 코드를 푸시할 때 배포함
-- [ ] **Step 3: 코드 구현**
+- [x] **Step 3: 코드 구현**
   - 서버 액션마다 처음에 `getViewer()`로 검사함
   - `createProfile`은 행이 이미 있으면 `막힘: 이미 역할을 정했습니다`를 돌려줌
+  - 결과(2026-12-03)
+    - 세션 갱신 파일은 `proxy.ts`(맨 위 폴더). 설치된 Next.js 16.4.6 문서(`node_modules/next/dist/docs`)에 `middleware`가 `proxy`로 이름이 바뀌었다고 나옴. Context7 대신 이 문서를 읽음
+      - 토큰이 만료됐으면 새로 받아 쿠키에 쓰기만 함(`getClaims()`). 권한 판단은 하지 않음
+    - 만든 파일
+      - `lib/server/`: `supabase-session.ts`, `supabase-admin.ts`, `auth.ts`(`getViewer`, `requireProfile`, `suggestedDisplayName`), `actions/auth.ts`, `actions/profile.ts`
+      - `lib/rules/profile.ts`(`parseProfileInput`, `defaultDisplayName`, `ROLE_LABEL`)와 시험 `tests/rules/profile.test.ts`
+      - `app/login/`(`page.tsx`, `login-form.tsx`), `app/auth/callback/route.ts`, `app/onboarding/`(`page.tsx`, `profile-form.tsx`), `app/page.tsx` 고침
+    - 정한 것
+      - 표시 이름 길이는 DB의 `char_length`처럼 글자 수로 셈(이모지 1개 = 1자)
+      - 로그아웃은 이 브라우저의 세션만 끝냄(`scope: 'local'`)
+      - 깃허브 복귀가 실패하면 `/login?error=github`로 보내고 `result`에 「실패」를 보임. 오류 원문은 보이지 않음
+      - 역할을 이미 정한 사람이 `/onboarding`에 오면 양식 없이 `result`에 「막힘: 이미 역할을 정했습니다」를 보임
+      - `contest-new` 링크(`/contests/new`)는 넣었으나 그 화면은 Task 6에서 만듦. 그때까지는 404임
+      - 표지는 공고 2.6절 목록에 있는 이름만 씀(점검 코드의 ② 줄에 걸리지 않게)
+    - 확인한 것(클로드가 실행함)
+      - `npm test` → 7개 파일, 42개 시험 통과(새 시험 8개 포함)
+      - `npm run build` → 성공. `/`, `/login`, `/onboarding`, `/auth/callback`이 요청마다 만들어짐(ƒ), `Proxy (Middleware)` 있음
+      - 브라우저로 가는 파일(`.next/static`)에 `sb_secret_`, `SUPABASE_SECRET_KEY`, `openrouter`, `service_role`이 0개
+      - 로컬(`npm run dev`, 앱 안 브라우저)
+        - 로그인하지 않은 `/`: 「로그인」 링크, `build-sha`(`local`), `submitter`
+        - 공고 2.6절 점검 코드와 같은 검사: `/`는 `build-sha`, `submitter`. `/login`은 `login-email`, `login-password`, `login-submit`, `login-github`, `build-sha`, `submitter`. 공고에 없는 이름은 0개
+        - `curl`: 로그인하지 않고 `/onboarding` → 307 `/login`. `/auth/callback`(코드 없음)과 `?code=bogus-code` → 307 `/login?error=github`
+        - `/login?error=github` 화면에 「실패: 깃허브 로그인을 마치지 못했습니다. 다시 눌러 주세요」
+        - `login-github`를 누르면 `github.com/login/oauth/authorize`로 감. 돌아올 곳은 `http://localhost:3000/auth/callback`
+          - 앱 안 브라우저가 사용자의 깃허브에 로그인되어 있어 「Authorize quiz-contest」 화면이 나옴. 승인은 사용자 계정의 권한을 주는 일이라 누르지 않고 돌아옴
+        - 서버 액션 우회(U): 로그인하지 않고 `curl`로 `createProfile`을 직접 부름(`Next-Action` 머리글, `role=setter`, 가짜 `user_id`) → `{"result":"막힘: 로그인이 필요합니다"}`. 그 뒤 `qz_profiles` 행 수 0개(secret 키로 읽기만 함)
+    - 확인하지 않은 것
+      - 이메일·비밀번호 로그인의 성공과 실패: 채점용 계정이 아직 없고, 비밀번호는 사용자가 넣음(Step 4, 5)
+      - 깃허브 로그인을 끝까지 마치기, `/onboarding` 양식 제출, 다시 제출할 때의 「막힘」, `logout`, `contest-new`가 보이는지(Step 5)
+      - 1시간 뒤 토큰이 만료됐을 때 `proxy.ts`가 새로 받는지
+    - 커밋 순서: Step 5는 배포된 앱에서 확인하므로, Step 6을 기다리지 않고 Step 3 코드를 지금 커밋함. 푸시(배포)는 사용자에게 확인받음
+      - Step 6의 `git add app lib`로는 `proxy.ts`와 `tests/`가 빠지므로 이번 커밋에 함께 넣음
 - [ ] **Step 4: 채점용 계정 5개**
   - Supabase → Authentication → Add user. 쪽지의 이메일과 비밀번호를 넣고 「Auto Confirm User」를 켬
   - SQL Editor로 `qz_profiles`에 5행을 넣음
