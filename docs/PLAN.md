@@ -395,7 +395,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - `type ActionResult = { result: string }`
   - 서버 액션: `loginWithPassword(form: FormData)`, `loginWithGithub()`, `logout()`, `createProfile(form: FormData): Promise<ActionResult>`
 
-- [ ] **Step 1: 깃허브 로그인 설정**
+- [x] **Step 1: 깃허브 로그인 설정**
   - 사용자가 브라우저에서 직접 함. Client secret이 대화 기록에 남지 않게 하려고 클로드에게 시키지 않음(강의 노트 8.5.2.1목)
   - Supabase → Authentication → Sign In / Providers → GitHub 줄을 눌러 설정 창을 엶
     - 맨 아래 Callback URL(`https://fhcsghdahvlbbgvahpkq.supabase.co/auth/v1/callback`)을 Copy로 복사함
@@ -418,6 +418,19 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - Supabase의 「Confirm email」은 켜 둠
   - 과정마다 캡처함(3.3절 7번). Client Secret과 키는 캡처에서 가림
   - 깃허브 승인 화면을 오래 열어 두면 `OAuth state has expired`가 뜰 수 있음. 그때는 로그인 단추를 다시 누름
+  - 결과(2026-12-03, 사용자가 크롬에서 함)
+    - 깃허브 OAuth App `quiz-contest`
+      - Homepage URL은 배포 주소, Redirect URI는 Supabase의 Callback URL
+      - Allow wildcard matching, Enable Device Flow는 끔. Expire user access tokens는 기본값(켬) 그대로
+      - Client ID `Ov23lixhl8qt5I4AWsx1`(비밀 값 아님)
+      - Client secret은 사용자가 깃허브에서 만들어 Supabase 칸에 바로 붙여 넣음. 값은 대화와 파일 어디에도 없음
+    - Supabase(클로드가 앱 안 브라우저로 화면을 읽어 확인함)
+      - Sign In / Providers: GitHub `ENABLED`, Confirm email 켬, Allow new users to sign up 켬
+      - URL Configuration: Site URL `https://quiz-contest-coral.vercel.app`, Redirect URLs 2개(`…vercel.app/auth/callback`, `http://localhost:3000/auth/callback`)
+    - `curl -s "https://fhcsghdahvlbbgvahpkq.supabase.co/auth/v1/authorize?provider=github"` → HTTP 302
+      - 가는 곳: `github.com/login/oauth/authorize?client_id=Ov23lixhl8qt5I4AWsx1&redirect_uri=…/auth/v1/callback`
+    - Client secret이 맞는지는 확인하지 않음. Step 5에서 실제 깃허브 로그인으로 확인함
+    - 사용자가 대화에 올린 화면: 양식을 채운 화면, Client ID 화면, Supabase GitHub 창(secret은 점으로 가려짐), Redirect URLs, Site URL. 보고서용 캡처 파일은 사용자가 따로 저장함(클로드는 확인하지 않음)
 - [ ] **Step 2: 환경 변수**
   - `.env.local`과 Vercel에 2.1항의 변수를 넣음
   - 확인: `git status`에 `.env.local`이 나오지 않음
