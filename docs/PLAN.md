@@ -396,7 +396,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - secret 키로 다시 읽음: 대회·문항·응시·답안 0행, 프로필 6행. 채점용 계정 5개의 역할이 그대로임
     - 이 시험은 `postgres`(관리자)로 함. 관리자는 RLS를 거치지 않지만 트리거는 그대로 적용됨. publishable 키·로그인 토큰으로 막히는지는 Step 3에서 확인함
     - T8(승인 조건)과 T5의 배치 검사, 응시 중 이탈 기록은 Supabase에서 따로 시험하지 않음(로컬 PGlite 87개에 들어 있음). ①에서 문항 5개를 승인할 때 T8을 통과한 것만 확인됨
-- [ ] **Step 5: Supabase MCP로 테이블, RLS 정책, 테이블 권한을 확인함**
+- [x] **Step 5: Supabase MCP로 테이블, RLS 정책, 테이블 권한을 확인함**
   - 연결 방법(강의 노트 8.4.2.2목)
     - 원격 MCP 주소 `https://mcp.supabase.com/mcp?project_ref=fhcsghdahvlbbgvahpkq`를 이 폴더의 local 범위로 등록함. `project_ref`가 다룰 프로젝트를 이것 하나로 한정함
     - 인증은 사용자가 `/mcp` → supabase 줄의 연결 → 브라우저의 Authorize 화면에서 함. 토큰을 만들거나 붙여 넣지 않음
@@ -405,10 +405,28 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 거절 확인에는 쓰지 않음(시험 계획 2장)
     - MCP로 대회 자료나 문항 글을 읽고 판단하게 하지 않음. 다른 사람이 쓴 글에 클로드를 향한 지시가 섞일 수 있음(프롬프트 주입, 강의 노트 8.4.2.2목)
   - 대화 화면을 캡처함(3.3절 4번 첫째, 둘째)
-- [ ] **Step 6: 커밋**
+  - 결과(2026-12-03)
+    - 등록: 클로드가 `claude mcp add --transport http --scope local supabase "https://mcp.supabase.com/mcp?project_ref=fhcsghdahvlbbgvahpkq&read_only=true&features=database"`를 실행함
+      - 설정은 저장소 밖 `~/.claude.json`(이 폴더의 local 범위)에 저장됨. 커밋되지 않음
+      - (바꿈) 강의 노트의 주소에 `read_only=true`, `features=database`를 더함
+        - Supabase 문서(`supabase.com/docs/guides/getting-started/mcp`)가 실제로 쓰는 프로젝트에 연결할 때 프로젝트 한정, 읽기 전용, 도구 묶음 제한을 권함. 이 프로젝트는 채점에 쓰는 실제 DB임
+        - `read_only=true`: SQL을 읽기 전용 Postgres 사용자로 실행함. `features=database`: DB 도구만 보임
+        - 이 단계는 읽기만 하므로 이것으로 충분함. MCP로 바꿀 일이 생기면 사용자의 「해」를 받은 뒤 다시 등록함
+      - `claude mcp list` → `supabase: … (HTTP) - ! Needs authentication`
+    - 인증: 데스크톱 앱의 `/mcp` 창에 「MCP 구성 파일이 변경되었습니다」가 떠서 사용자가 「서버 다시 로드」를 누름 → supabase가 ✓(연결됨)으로 바뀜. 토큰을 만들거나 붙여 넣지 않음
+      - 이 세션에 보인 도구 4개: `list_tables`, `list_extensions`, `list_migrations`, `execute_sql`. DB를 바꾸는 `apply_migration`은 보이지 않음
+    - `list_tables`(public): `qz_profiles`(6행), `qz_contests`, `qz_questions`, `qz_attempts`, `qz_responses`(각 0행). 5개 모두 `rls_enabled: true`. 다른 테이블 없음
+    - `execute_sql`(읽기만, `pg_class`·`pg_policy`·`aclexplode`)
+      - `db_user`: `supabase_read_only_user`(읽기 전용 모드가 적용됨)
+      - 5개 테이블 모두 `rls=true`, `policies=0`, `anon=-`, `authenticated=-`, `service_role=DELETE,INSERT,SELECT,UPDATE`
+      - Step 2 확인 쿼리(SQL Editor)와 같은 결과
+    - MCP로 대회 자료, 문항 글, 이메일은 읽지 않음. 행 수와 시스템 목록만 읽음
+    - 대화 화면 캡처는 사용자가 함(클로드는 확인하지 않음)
+- [x] **Step 6: 커밋**
   - `git add db/schema.sql`
   - `git commit -m "DB 정의: 테이블, 트리거, 함수, RLS"`
   - `git push`
+  - 결과: `db/schema.sql`은 `2fd1989`(「DB 정의 작성: 테이블, 트리거 T1~T8, 제출·이탈 함수, 권한…」)로 커밋하고 푸시함(`origin/main`에 있음). Step 3~5의 기록은 각 단계의 커밋으로 남김
 
 ### Task 5: 로그인, 역할 선택, 채점용 계정
 
