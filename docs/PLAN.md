@@ -115,9 +115,13 @@
       - 유료 모델 `google/gemma-4-31b-it`: HTTP 402(이 계정은 크레딧을 산 적이 없음). 무료판 `google/gemma-4-31b-it:free`: 429가 두 번 남 → `nvidia/nemotron-3.5-super-vl:free`로 정함(설계 11장)
       - Vercel에는 아직 넣지 않음(Task 5 Step 2)
     - Supabase MCP, Playwright MCP: 이 프로젝트에 아직 설정되지 않음(`claude mcp list` → 없음). Task 4 Step 5 전에 설정함
-- [ ] **Step 4: 강의 노트 8.4~8.5절(Supabase, 깃허브 로그인, 접근 제한)을 읽음**
+- [x] **Step 4: 강의 노트 8.4~8.5절(Supabase, 깃허브 로그인, 접근 제한)을 읽음**
   - Task 5 전에 읽음
   - 설계와 다른 점이 있으면 클로드에게 알림
+  - 결과(2026-12-03)
+    - 사용자가 자료 위치를 찾음: e-class 강의자료 「13주차 강의 노트」 → 「8장. MCP로 클로드 코드의 한계 넘어서기 (쇼핑 리스트 앱)」
+    - 클로드가 앱 안 브라우저로 8.4~8.5절을 펼쳐 읽고 설계와 비교함. 바꾼 설계는 없고, 비교 결과는 설계 1.3항에 적음
+    - 절차에 반영: Task 4 Step 5(Supabase MCP 연결 방법과 주의), Task 5 Step 1(깃허브 양식의 칸 이름, Client secret 다루기), 시험 계획 2장(거절 확인에 쓰는 키)
 
 ### Task 1: 시험 계획과 클로드 개발 도구 파일
 
@@ -358,6 +362,13 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 제출한 응시 고치기
   - 기대: 모두 `ERROR`
 - [ ] **Step 5: Supabase MCP로 테이블, RLS 정책, 테이블 권한을 확인함**
+  - 연결 방법(강의 노트 8.4.2.2목)
+    - 원격 MCP 주소 `https://mcp.supabase.com/mcp?project_ref=fhcsghdahvlbbgvahpkq`를 이 폴더의 local 범위로 등록함. `project_ref`가 다룰 프로젝트를 이것 하나로 한정함
+    - 인증은 사용자가 `/mcp` → supabase 줄의 연결 → 브라우저의 Authorize 화면에서 함. 토큰을 만들거나 붙여 넣지 않음
+  - Supabase MCP는 관리자 권한이라 RLS를 거치지 않음
+    - 승인 창은 SQL을 읽은 뒤 승인함. 이 단계에서는 `select`만 승인함(바꾸는 SQL은 CLAUDE.md대로 「해」를 받은 뒤)
+    - 거절 확인에는 쓰지 않음(시험 계획 2장)
+    - MCP로 대회 자료나 문항 글을 읽고 판단하게 하지 않음. 다른 사람이 쓴 글에 클로드를 향한 지시가 섞일 수 있음(프롬프트 주입, 강의 노트 8.4.2.2목)
   - 대화 화면을 캡처함(3.3절 4번 첫째, 둘째)
 - [ ] **Step 6: 커밋**
   - `git add db/schema.sql`
@@ -385,15 +396,28 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - 서버 액션: `loginWithPassword(form: FormData)`, `loginWithGithub()`, `logout()`, `createProfile(form: FormData): Promise<ActionResult>`
 
 - [ ] **Step 1: 깃허브 로그인 설정**
+  - 사용자가 브라우저에서 직접 함. Client secret이 대화 기록에 남지 않게 하려고 클로드에게 시키지 않음(강의 노트 8.5.2.1목)
+  - Supabase → Authentication → Sign In / Providers → GitHub 줄을 눌러 설정 창을 엶
+    - 맨 아래 Callback URL(`https://fhcsghdahvlbbgvahpkq.supabase.co/auth/v1/callback`)을 Copy로 복사함
+    - 크롬이 Client ID, Client Secret 칸을 저장된 값으로 채웠으면 지움
   - 깃허브 → Settings → Developer settings → OAuth Apps → New OAuth App
+    - Application name: `quiz-contest`
     - Homepage URL: 배포 주소
-    - Authorization callback URL: `https://(프로젝트ID).supabase.co/auth/v1/callback`
-  - Supabase → Authentication → Sign In / Providers → GitHub에 Client ID와 Client Secret을 넣음
+    - Redirect URIs 아래의 Redirect URI 칸: 복사한 Callback URL
+      - 2026-11 깃허브 양식에는 Authorization callback URL 칸이 없고 이 칸이 대신함(강의 노트 8.5.2.1목)
+  - 깃허브의 Client ID를 Supabase 설정 창의 Client ID 칸에 넣음(비밀 값 아님)
+  - 깃허브에서 Generate a new client secret → 복사 단추로 복사해 Supabase의 Client Secret 칸에 바로 붙여 넣음
+    - 메모장이나 클로드 대화창에 붙여 넣지 않고, 이 값이 보이는 화면은 캡처하지 않음
+    - 붙여 넣은 뒤 다른 글을 복사해 클립보드 내용을 바꿈
+    - 화면 공유나 캡처에 보였으면 새로 만들고 이전 것을 지움
+  - GitHub enabled를 켜고 Save
   - Supabase → URL Configuration
     - Site URL: 배포 주소
     - Redirect URLs: `(배포 주소)/auth/callback`, `http://localhost:3000/auth/callback`
+      - 강의 앱은 배포 주소 자체를 넣었으나, 우리 앱은 `/auth/callback` 라우트가 코드를 세션으로 바꾸므로 이 주소를 넣음(설계 3장)
   - Supabase의 「Confirm email」은 켜 둠
   - 과정마다 캡처함(3.3절 7번). Client Secret과 키는 캡처에서 가림
+  - 깃허브 승인 화면을 오래 열어 두면 `OAuth state has expired`가 뜰 수 있음. 그때는 로그인 단추를 다시 누름
 - [ ] **Step 2: 환경 변수**
   - `.env.local`과 Vercel에 2.1항의 변수를 넣음
   - 확인: `git status`에 `.env.local`이 나오지 않음
