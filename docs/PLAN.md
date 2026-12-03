@@ -82,7 +82,7 @@
   - 실행: `node -v`, `npm -v`, `git --version`
   - 기대: node v20 이상, 각 판 번호가 나옴
   - 결과(사용자가 채팅 단계에서 실행): node v24.21.0, npm 11.19.0, git 2.55.0
-- [ ] **Step 3: 계정 확인**
+- [x] **Step 3: 계정 확인**
   - Vercel(깃허브로 로그인), Supabase, 오픈라우터 키(강의 6장)가 있는지 확인함
   - Supabase 무료 활성 프로젝트는 2개까지임. 강의 6장이나 8장 프로젝트에 `qz_` 테이블을 넣을지, 새로 만들지 정함
   - 결과(2026-12-02, 코드 모드 세션)
@@ -100,7 +100,18 @@
     - Vercel 함수 리전: 서울(`icn1`)로 맞춤. DB와 같은 지역이라 요청마다 오가는 시간이 짧음. `vercel.json`의 `regions`로 정함(Task 2)
     - 오픈라우터: 사용자가 새 키를 만듦(2026-12-03). 키 값은 어디에도 적지 않음
       - 이름 `quiz-contest`, 사용 한도 $2(초기화 없음), 만료 2027-03-03(채점 기간 12/15~16 뒤)
-      - 사용자가 Task 5 Step 2에서 `.env.local`과 Vercel에 직접 넣음(아직 안 함)
+    - 두 비밀 키를 다시 만듦(2026-12-03)
+      - 까닭: `.env.local`을 연 메모장 화면 캡처가 대화에 올라가, Supabase secret 키와 오픈라우터 키 값이 대화 기록(제출물)에 남음
+      - 처리: 사용자가 두 키를 지우고 같은 이름으로 다시 만듦(Supabase `quiz_contest_server`, 오픈라우터 `quiz-contest`). 지운 키는 기록에 남아도 쓸 수 없음
+      - Supabase: 대시보드 Secret keys 목록(앱 안 브라우저, 값은 가려져 앞부분만 보임)에 `default`, `quiz_contest_server` 둘뿐이고, 새 키의 앞부분이 노출된 키와 다름
+      - 오픈라우터: `.env.local`의 키가 노출된 키와 앞부분이 다름(참·거짓만 출력). 옛 키를 지웠는지는 클로드가 확인하지 않음(앱 안 브라우저가 오픈라우터에 로그인되어 있지 않음)
+      - 앞으로 비밀값이 보이는 화면은 캡처하지 않음
+    - `.env.local`(사용자가 비밀값을 넣고, 클로드가 공개값과 모델 이름을 넣음). 값은 출력하지 않고 확인함
+      - 다섯 줄 모두 값이 있고 앞부분 형식이 맞음(글자 수와 참·거짓만 출력)
+      - secret 키로 `qz_` 테이블 5개를 읽음: 모두 HTTP 200, 0행(publishable 키로는 42501이었음, Task 4 Step 3)
+      - 오픈라우터 `/api/v1/key`: HTTP 200, 한도 2, 사용 0, `is_free_tier` true
+      - 유료 모델 `google/gemma-4-31b-it`: HTTP 402(이 계정은 크레딧을 산 적이 없음). 무료판 `google/gemma-4-31b-it:free`: 429가 두 번 남 → `nvidia/nemotron-3.5-super-vl:free`로 정함(설계 11장)
+      - Vercel에는 아직 넣지 않음(Task 5 Step 2)
     - Supabase MCP, Playwright MCP: 이 프로젝트에 아직 설정되지 않음(`claude mcp list` → 없음). Task 4 Step 5 전에 설정함
 - [ ] **Step 4: 강의 노트 8.4~8.5절(Supabase, 깃허브 로그인, 접근 제한)을 읽음**
   - Task 5 전에 읽음
