@@ -307,8 +307,13 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - 함수마다: `revoke execute on function ... from public, anon, authenticated`, `grant execute ... to service_role`
   - 트리거 함수는 `service_role`에도 실행 권한을 주지 않음(트리거로만 실행됨)
   - 함수에는 `set search_path = ''`를 둠
-- [ ] **Step 2: Supabase SQL Editor에 붙여 넣어 실행**
+- [x] **Step 2: Supabase SQL Editor에 붙여 넣어 실행**
   - 기대: `Success`
+  - 결과(2026-12-03, 코드 모드 세션): 클로드가 앱 안 브라우저의 SQL Editor(역할 `postgres`)에 커밋 `2fd1989`의 `db/schema.sql`을 넣고 실행함
+    - 넣은 글의 SHA-256이 저장소 파일과 같음(`478fc267…bc51ad`, 20076자)
+    - Supabase가 「destructive operations」 경고를 띄움(`drop trigger if exists` 때문). 새 프로젝트라 데이터가 없어 「Run query」로 진행함
+    - 출력: `Success. No rows returned`
+    - 읽기 전용 확인 쿼리 결과(24행): `qz_` 테이블 5개 모두 `rls=true policies=0 anon=- authenticated=- service_role=DELETE,INSERT,SELECT,UPDATE`. 함수 `qz_submit_attempt`, `qz_increment_leave`, `qz_norm`은 `service_role`만 실행 가능, 트리거 함수 8개는 아무도 직접 실행 못 함. 트리거 8개 있음. `public` 스키마의 뷰 0개
 - [ ] **Step 3: 직접 요청이 막히는지 확인(Review Focus 1)**
   - 명령 프롬프트에서 변수를 정함
     - `set SB_URL=https://(프로젝트ID).supabase.co`
@@ -318,7 +323,15 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - 함수 실행: `curl -s -X POST "%SB_URL%/rest/v1/rpc/qz_increment_leave" -H "apikey: %SB_PUB%" -H "Content-Type: application/json" -d "{\"p_attempt_id\":\"00000000-0000-0000-0000-000000000000\",\"p_player_id\":\"00000000-0000-0000-0000-000000000000\"}"`
   - 기대: permission denied
   - 출력 원문과 `git log -1 --oneline`을 함께 저장함(보고서 증거)
+  - 결과(2026-12-03 10:18, 코드 모드 세션, 같은 셸의 `git log -1 --oneline` = `2fd1989`): 클로드가 Git Bash에서 실행함
+    - 테이블 5개 읽기, `qz_contests` 넣기, `qz_profiles` 역할 바꾸기: 모두 `"code":"42501"` `permission denied for table …` (HTTP 401)
+    - `rpc/qz_increment_leave`, `rpc/qz_submit_attempt`, `rpc/qz_norm`: 모두 `"code":"42501"` `permission denied for function …` (HTTP 401)
+    - `rpc/qz_t1_profiles_guard`(트리거 함수): `PGRST202`(목록에 없음, HTTP 404)
+    - 처음 함수 요청은 인자 이름을 잘못 보내 `PGRST202`가 나와 권한 시험이 되지 않았음. 인자를 맞춰 다시 보낸 결과가 위의 `42501`
+    - 참고: `PGRST202` 응답의 hint에 함수 이름과 인자 이름이 보임(권한 없이도 이름은 알 수 있음). Task 11에서 다시 봄
 - [ ] **Step 4: 트리거 확인**
+  - 로컬 PGlite에서는 `npm run test:db`로 87개 통과(커밋 `2fd1989`). Supabase에서는 아직 하지 않음
+  - 시작한 대회가 필요한 시험은 한 트랜잭션 안에서 할 수 없음(`now()`가 트랜잭션 시작 시각으로 고정됨). 채점용 계정을 만든 뒤(Task 5 Step 4) 시험용 대회를 만들어 함
   - SQL Editor에서 시험용 데이터로 아래를 실행함. 끝나면 시험용 데이터를 지움
     - 지난 시작 시각으로 대회 넣기
     - 역할 바꾸기
