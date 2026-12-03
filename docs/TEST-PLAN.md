@@ -163,9 +163,13 @@ PLAN Task 4에서 함. SQL은 모두 `begin; ... rollback;` 안에서 실행해 
 | T5 | 출제자 응시, 진행 중이 아닌 대회 응시, 승인 4개·21개 대회 응시 넣기. `started_at`을 과거로 넣기 | 앞의 넷은 `ERROR`, 마지막은 `started_at = now()`로 바뀜 |
 | T6 | 제출한 응시의 `score`, `submitted_at` 고치기. 미제출 응시의 `started_at`, `player_id`, `layout` 고치기, `leave_count` 줄이기 | 모두 `ERROR` |
 | T7 | 제출한 응시의 `qz_responses` 넣기, 고치기, 지우기 | 모두 `ERROR` |
+| T8 | 시작 전 대회에서 승인 조건 4가지를 어긴 초안을 `approved = true`로 고치기 | 모두 `ERROR` |
 | 권한 | `curl`로 publishable 키만, 그리고 응시자 로그인 토큰을 붙여 테이블 5개 읽기·쓰기, `rpc/qz_submit_attempt`, `rpc/qz_increment_leave` 부르기 | 모두 `42501` 또는 권한 오류 |
 | 정책 | SQL로 `pg_policies`, `information_schema.role_table_grants`에서 `qz_` 테이블을 읽음 | 정책 0개. `anon`, `authenticated`의 권한 없음 |
 
+- Supabase에 적용하기 전에 `npm run test:db`(`tests/db/schema.local.mjs`)로 같은 경우를 메모리 Postgres(PGlite)에서 먼저 시험함
+  - PGlite는 Supabase와 같지 않음(Supabase의 기본 권한, PostgREST를 거치는 요청은 시험하지 못함). 그래서 Supabase에서의 시험을 대신하지 않음
+  - 5분 지각은 기다려야 해서 PGlite 시험에 넣지 않음. R-47에서 시험함
 - 시험용 대회는 시작 시각이 지나야 하는 경우가 많음. T2가 지난 시작 시각을 막으므로, 트리거를 잠시 끄지 않고 시작 2분 뒤 대회를 만들어 기다린 뒤 시험함
 - 「지난 대회」가 필요한 시험은 그 기다림을 묶어 한 번에 함
 

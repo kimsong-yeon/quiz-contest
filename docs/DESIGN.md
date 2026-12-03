@@ -159,13 +159,14 @@ qz_attempts 1 ── N qz_responses N ── 1 qz_questions
 
 | 이름 | 언제 | 막는 것 | 관련 |
 |---|---|---|---|
-| T1 | `qz_profiles` 수정 | `role`, `user_id`를 바꾸는 것 | R-04, R-68 |
+| T1 | `qz_profiles` 수정·삭제 | `role`, `user_id`를 바꾸는 것. (더함) 행을 지우는 것(지우고 다시 넣어 역할을 바꾸는 것을 막음) | R-04, R-68 |
 | T2 | `qz_contests` 추가 | 개최자가 `setter`가 아니거나, 시작 시각이 지금 이전인 것 | R-10, R-11 |
-| T3 | `qz_contests` 수정·삭제 | 시작 시각이 지난 대회를 바꾸거나 지우는 것 | R-27 |
-| T4 | `qz_questions` 추가·수정·삭제 | 그 대회의 시작 시각이 지난 뒤의 모든 변경 | R-27 |
-| T5 | `qz_attempts` 추가 | 응시자가 `player`가 아니거나, 진행 중이 아니거나, 승인한 문항이 5~20개가 아닌 것. `started_at`은 `now()`로 덮어씀 | R-06, R-40, R-41, R-45 |
-| T6 | `qz_attempts` 수정 | 제출한 응시의 모든 변경, `started_at`·`player_id`·`contest_id`·`layout` 변경, `leave_count` 감소 | R-49, R-53, R-68 |
-| T7 | `qz_responses` 추가·수정·삭제 | 제출한 응시의 답안 변경 | R-49 |
+| T3 | `qz_contests` 수정·삭제 | 시작 시각이 지난 대회를 바꾸거나 지우는 것. (더함) 시작 전이라도 개최자를 바꾸거나 시작 시각을 지금 이전으로 옮기는 것 | R-27 |
+| T4 | `qz_questions` 추가·수정·삭제 | 그 대회의 시작 시각이 지난 뒤의 모든 변경. (더함) 승인한 채로 넣는 것, 문항을 다른 대회로 옮기는 것 | R-23, R-27 |
+| T5 | `qz_attempts` 추가 | 응시자가 `player`가 아니거나, 진행 중이 아니거나, 승인한 문항이 5~20개가 아닌 것. `started_at`은 `now()`로 덮어씀. (더함) `layout`이 그 대회의 승인 문항을 한 번씩 담지 않거나 선택지 순서가 1~4의 순열이 아닌 것 | R-06, R-40, R-41, R-44, R-45 |
+| T6 | `qz_attempts` 수정·삭제 | 제출한 응시의 모든 변경, `started_at`·`player_id`·`contest_id`·`layout` 변경, `leave_count` 감소. (더함) 응시 행 삭제(지우고 다시 응시하는 것을 막음), 제출 함수 밖에서 `submitted_at`·`score`·`is_late`를 채우는 것 | R-42, R-49, R-53, R-68 |
+| T7 | `qz_responses` 추가·수정·삭제 | 제출한 응시의 답안 변경. (더함) 그 응시의 `layout`에 없는 문항에 답을 넣는 것 | R-49 |
+| T8 | `qz_questions` 추가·수정 | (더함) `approved = true`인 문항이 승인 조건(7.2항)을 어기는 것. 서버의 `checkApprovable`과 같은 조건을 DB가 한 번 더 검사함 | R-25 |
 
 DB 함수(서버만 부름)
 
