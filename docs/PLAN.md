@@ -171,15 +171,20 @@ expect(shortSha('')).toBe('local')
 - [ ] **Step 7: 로컬에서 확인**
   - 실행: `npm run build`, `npm run dev`
   - 확인: http://localhost:3000 아래쪽에 `local`과 `1928 김송연`이 보임
-- [ ] **Step 8: 커밋하고 Vercel에 연결**
+- [x] **Step 8: 커밋하고 Vercel에 연결**
   - `git add -A`
   - `git commit -m "Next.js 뼈대와 아래쪽 표지"`
   - `git push`
   - Vercel에서 `quiz-contest` 저장소를 가져와 Production 배포함
-- [ ] **Step 9: 배포 확인**
+- [x] **Step 9: 배포 확인**
   - 로그인하지 않은 배포 주소 첫 화면을 염
   - 기대: `build-sha`가 방금 커밋 번호 앞 7자리와 같고, `1928 김송연`이 보임
   - 이 캡처는 보고서용으로 저장함
+  - 결과(2026-12-03 10:21, 코드 모드 세션): 사용자가 Vercel에 프로젝트를 만들어 연결함. 배포 주소 `https://quiz-contest-coral.vercel.app`
+    - 클로드가 로그인 없이 `curl`로 첫 화면을 받음: `HTTP 200`, `data-testid="build-sha">eefc8db`, `data-testid="submitter">1928 김송연`. 같은 셸의 `git rev-parse --short=7 HEAD` = `eefc8db`로 같음
+    - 응답 헤더 `X-Vercel-Id: icn1::…`, `X-Powered-By` 없음
+    - 첫 화면은 정적 페이지라 서버 함수가 돌지 않음. 함수 리전(`icn1`)은 서버 코드가 생기는 Task 5 뒤에 다시 확인함
+    - 보고서용 캡처는 사용자가 브라우저로 찍음(확인하지 않음)
 
 ### Task 3: 규칙 순수 함수(시각, 승인 조건, 순위, 섞기, AI 응답 해석)
 
