@@ -431,9 +431,21 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 가는 곳: `github.com/login/oauth/authorize?client_id=Ov23lixhl8qt5I4AWsx1&redirect_uri=…/auth/v1/callback`
     - Client secret이 맞는지는 확인하지 않음. Step 5에서 실제 깃허브 로그인으로 확인함
     - 사용자가 대화에 올린 화면: 양식을 채운 화면, Client ID 화면, Supabase GitHub 창(secret은 점으로 가려짐), Redirect URLs, Site URL. 보고서용 캡처 파일은 사용자가 따로 저장함(클로드는 확인하지 않음)
-- [ ] **Step 2: 환경 변수**
+- [x] **Step 2: 환경 변수**
   - `.env.local`과 Vercel에 2.1항의 변수를 넣음
   - 확인: `git status`에 `.env.local`이 나오지 않음
+  - 결과(2026-12-03)
+    - `.env.local`: Task 0 Step 3 결과대로 5개를 넣고 확인함(값은 출력하지 않음)
+    - Vercel(사용자가 크롬에서 넣음, 프로젝트 → 왼쪽 Environment Variables)
+      - 2026-12 Vercel 화면에는 Sensitive 스위치 대신 Type이 있음: Secret(저장 뒤 다시 볼 수 없음), Config(다시 볼 수 있음)
+      - Secret: `SUPABASE_SECRET_KEY`, `OPENROUTER_API_KEY`
+      - Config: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `OPENROUTER_MODEL`
+        - `NEXT_PUBLIC_`에 `KEY`가 든 이름이라 Vercel이 경고함 → publishable 키는 공개용이라 Mark as Safe를 누름
+      - 환경은 모두 Production만. 우리는 `main`의 Production 배포만 씀
+      - Enable access to System Environment Variables는 켠 채 둠(`build-sha`가 씀)
+      - 사용자가 올린 목록 화면으로 이름 5개, Type, Production을 확인함. Secret 값이 맞는지는 다음 배포에서 앱이 Supabase와 오픈라우터를 부르는지로 확인함(Step 5)
+    - `git status --short` → 아무것도 나오지 않음. `git check-ignore -v .env.local` → `.gitignore:3:.env.*`
+    - 넣은 변수는 다음 배포부터 적용됨. Vercel의 Redeploy 알림은 누르지 않고, Step 3 코드를 푸시할 때 배포함
 - [ ] **Step 3: 코드 구현**
   - 서버 액션마다 처음에 `getViewer()`로 검사함
   - `createProfile`은 행이 이미 있으면 `막힘: 이미 역할을 정했습니다`를 돌려줌
