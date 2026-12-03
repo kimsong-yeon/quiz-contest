@@ -604,9 +604,38 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - `getContestView(contestId: string, viewer: { userId: string; profile: Profile | null } | null)`
     - 보는 사람에 따라 설계 6장 표의 열만 돌려줌
 
-- [ ] **Step 1: 구현**
+- [x] **Step 1: 구현**
   - 첫 화면: 대회마다 `contest-link`
   - 개최 화면: `contest-title`, `contest-starts`, `contest-ends`(`datetime-local`), `contest-save`
+  - 결과(2026-12-03)
+    - 만든 파일
+      - `lib/rules/contest.ts`(`parseContestInput`, `contestAudience`, `isUuid`)와 시험 `tests/rules/contest.test.ts`
+        - 시험을 먼저 쓰고 실패(불러올 파일 없음)를 본 뒤 구현함
+      - `lib/server/queries.ts`(`listContests`, `getContestView`), `lib/server/actions/contest.ts`(`createContest`)
+      - `app/contests/new/`(`page.tsx`, `contest-form.tsx`), `app/contests/[id]/page.tsx`, `app/page.tsx` 고침
+    - 정한 것
+      - 결과 글은 모두 「막힘」으로 시작함: 이름이 1~100자가 아님, 시각 형식이 틀림, 시작 시각이 지금 이전, 길이가 6분 미만이거나 24시간 초과(설계 7.1항)
+        - DB가 거부한 경우(T2의 P0001, check 제약의 23514)도 「막힘」. 그 밖의 DB 오류는 「실패」이고 원문은 보이지 않음
+      - 시각 칸에 `min`, `required` 같은 브라우저 검사를 두지 않음. 잘못된 값도 서버로 보내 `result`에 「막힘」을 보임(채점 프로그램이 `result`를 읽을 수 있게)
+      - `createContest`는 `requireProfile` 대신 `getViewer`로 검사함. 로그인하지 않은 직접 호출에 다른 화면으로 보내지 않고 「막힘」을 돌려주려고 함(역할 선택 액션과 같음). 화면(`/contests/new`)은 `requireProfile`을 씀
+      - `getContestView`는 대회 이름, 시작·종료 시각만 돌려줌. 자료와 자료 출처는 그 대회의 출제자일 때만 DB에서 따로 꺼냄. `setter_id`는 보는 사람을 가리는 데만 쓰고 돌려주지 않음
+      - 주소의 대회 번호가 uuid 형식이 아니면 DB에 묻지 않고 404. 없는 대회도 404
+      - 대회 목록은 시작 시각이 늦은 대회가 위에 옴
+      - 막혔을 때 적은 값을 칸에 그대로 남김
+    - 확인한 것(클로드가 실행함)
+      - `npx vitest run tests/rules/contest.test.ts` → 구현 전 실패, 구현 뒤 10개 통과
+      - `npm test` → 8개 파일, 52개 시험 통과
+      - `npm run build` → 성공. `/`, `/contests/new`, `/contests/[id]`가 요청마다 만들어짐(ƒ)
+      - 브라우저로 가는 파일(`.next/static`)에 `sb_secret_`, `SUPABASE_SECRET_KEY`, `openrouter`, `service_role`, `source_text`, `source_origin`, `setter_id`가 0개
+      - 코드의 `data-testid` 14종이 모두 공고에 있는 이름
+      - 로컬(`npm run dev`, 로그인하지 않음)
+        - `/` → 200, 「아직 대회가 없습니다.」
+        - `/contests/new` → 307 `/login`
+        - `/contests/abc`, `/contests/00000000-0000-0000-0000-000000000000`, `/contests/1' or '1'='1` → 404
+        - 서버 액션 우회(U): 로그인하지 않고 `curl`로 `createContest`를 직접 부름 → `{"result":"막힘: 로그인이 필요합니다"}`. 그 뒤 `qz_contests` 0행(secret 키로 읽기만 함)
+    - 확인하지 않은 것
+      - 출제자가 대회를 여는 것, 시각이 한국 시각으로 저장·표시되는지, 응시자가 막히는지: 비밀번호는 사용자가 넣으므로 배포 앱에서 함(Step 2~4)
+    - 커밋 순서: Step 2~4는 배포 앱에서 확인하므로, Step 5를 기다리지 않고 Step 1 코드를 지금 커밋함. 푸시(배포)는 사용자에게 확인받음
 - [ ] **Step 2: 배포 앱에서 확인**
   - 출제자1이 `2026-12-15T09:00`~`09:10`으로 대회를 엶
   - SQL로 `starts_at` 확인. 기대: `2026-12-15 00:00:00+00`
