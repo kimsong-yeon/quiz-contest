@@ -338,7 +338,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - Supabase가 「destructive operations」 경고를 띄움(`drop trigger if exists` 때문). 새 프로젝트라 데이터가 없어 「Run query」로 진행함
     - 출력: `Success. No rows returned`
     - 읽기 전용 확인 쿼리 결과(24행): `qz_` 테이블 5개 모두 `rls=true policies=0 anon=- authenticated=- service_role=DELETE,INSERT,SELECT,UPDATE`. 함수 `qz_submit_attempt`, `qz_increment_leave`, `qz_norm`은 `service_role`만 실행 가능, 트리거 함수 8개는 아무도 직접 실행 못 함. 트리거 8개 있음. `public` 스키마의 뷰 0개
-- [ ] **Step 3: 직접 요청이 막히는지 확인(Review Focus 1)**
+- [x] **Step 3: 직접 요청이 막히는지 확인(Review Focus 1)**
   - 명령 프롬프트에서 변수를 정함
     - `set SB_URL=https://(프로젝트ID).supabase.co`
     - `set SB_PUB=(publishable 키)`
@@ -353,7 +353,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - `rpc/qz_t1_profiles_guard`(트리거 함수): `PGRST202`(목록에 없음, HTTP 404)
     - 처음 함수 요청은 인자 이름을 잘못 보내 `PGRST202`가 나와 권한 시험이 되지 않았음. 인자를 맞춰 다시 보낸 결과가 위의 `42501`
     - 참고: `PGRST202` 응답의 hint에 함수 이름과 인자 이름이 보임(권한 없이도 이름은 알 수 있음). Task 11에서 다시 봄
-- [ ] **Step 4: 트리거 확인**
+- [x] **Step 4: 트리거 확인**
   - 로컬 PGlite에서는 `npm run test:db`로 87개 통과(커밋 `2fd1989`). Supabase에서는 아직 하지 않음
   - 시작한 대회가 필요한 시험은 한 트랜잭션 안에서 할 수 없음(`now()`가 트랜잭션 시작 시각으로 고정됨). 채점용 계정을 만든 뒤(Task 5 Step 4) 시험용 대회를 만들어 함
   - SQL Editor에서 시험용 데이터로 아래를 실행함. 끝나면 시험용 데이터를 지움
@@ -361,6 +361,41 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 역할 바꾸기
     - 제출한 응시 고치기
   - 기대: 모두 `ERROR`
+  - 결과(2026-12-03 12:02~12:06, 사용자가 「해」라고 한 뒤 클로드가 앱 안 브라우저의 SQL Editor(역할 `postgres`)에서 실행함)
+    - 시험 SQL 3개를 `tests/db/supabase/`에 둠. 넣을 때마다 편집기 글의 SHA-256이 파일과 같은지 확인함
+      - `1-setup.sql`(`59ae3012…`): 출제자1의 시험용 대회 「Task4 트리거 시험(지울 것)」(90초 뒤 시작)과 승인 문항 5개를 넣음(커밋됨)
+      - `2-check.sql`(`0025ac4d…`): 대회가 시작한 뒤 응시자1이 응시·제출하고, 규칙을 어기는 요청 14개를 보냄. 바뀐 것은 끝에서 모두 되돌림
+      - `3-cleanup.sql`(`5463fa8d…`): 한 트랜잭션 안에서 T3·T4를 잠시 끄고 시험용 대회와 문항을 지운 뒤 다시 켬
+        - 트리거를 끄는 것은 테이블 주인(`postgres`)만 할 수 있고, 서버의 `service_role`은 할 수 없음
+    - Supabase에서 돌리기 전에 메모리 DB(PGlite)에서 3개를 미리 돌림. ③ 확인 쿼리의 형 변환 누락(`name || "char"`)을 찾아 `::text`로 고친 뒤 같은 결과를 얻음
+    - ① 결과: 대회 시작 `03:04:07 UTC`(12:04:07 KST), 승인 문항 5개
+    - ② 결과(03:04:18 UTC 뒤 실행, 결과 표 17행 = 머리 1 + 준비 2 + 시험 14)
+      - 준비: 응시자1 응시 시작 → 성공. 5문항 모두 1번으로 제출 → 성공(5점, 지각 아니오)
+      - 14개 모두 「막힘」. 「통과됨(문제)」, 「다른 오류」 0개
+
+      | 번호 | 시험 | 오류 |
+      |---|---|---|
+      | 1 | 지난 시작 시각으로 대회 넣기(T2) | `qz: 시작 시각은 지금 이후여야 함` |
+      | 2 | 응시자가 대회 넣기(T2) | `qz: 출제자만 대회를 개최할 수 있음` |
+      | 3 | 역할 바꾸기(T1) | `qz: 역할은 바꿀 수 없음` |
+      | 4 | 프로필 지우기(T1) | `qz: 프로필은 지울 수 없음` |
+      | 5 | 시작한 대회 제목 고치기(T3) | `qz: 시작한 대회는 바꿀 수 없음` |
+      | 6 | 시작한 대회 지우기(T3) | `qz: 시작한 대회는 바꿀 수 없음` |
+      | 7 | 시작한 대회에 문항 넣기(T4) | `qz: 시작한 대회의 문항은 바꿀 수 없음` |
+      | 8 | 시작한 대회의 정답 고치기(T4) | `qz: 시작한 대회의 문항은 바꿀 수 없음` |
+      | 9 | 출제자가 응시 시작(T5) | `qz: 응시자만 응시할 수 있음` |
+      | 10 | 같은 대회 두 번째 응시(제약) | `duplicate key value violates unique constraint "qz_attempts_once"` |
+      | 11 | 제출한 응시의 점수 고치기(T6) | `qz: 제출한 응시는 바꿀 수 없음` |
+      | 12 | 응시 지우기(T6) | `qz: 응시는 지울 수 없음` |
+      | 13 | 제출한 답안 고치기(T7) | `qz: 제출한 답안은 바꿀 수 없음` |
+      | 14 | 두 번째 제출(제출 함수) | `qz: 이미 제출함` |
+
+      - Supabase가 「destructive operations」 경고를 띄움(`drop table`, `delete` 글자 때문). 「Run query」로 진행함
+      - ② 뒤 secret 키로 행 수를 읽음: 응시 0, 답안 0, 프로필 6(되돌려짐)
+    - ③ 결과: `contests 0, questions 0, attempts 0, responses 0`, 트리거 8개 모두 `=O`(켜짐)
+      - secret 키로 다시 읽음: 대회·문항·응시·답안 0행, 프로필 6행. 채점용 계정 5개의 역할이 그대로임
+    - 이 시험은 `postgres`(관리자)로 함. 관리자는 RLS를 거치지 않지만 트리거는 그대로 적용됨. publishable 키·로그인 토큰으로 막히는지는 Step 3에서 확인함
+    - T8(승인 조건)과 T5의 배치 검사, 응시 중 이탈 기록은 Supabase에서 따로 시험하지 않음(로컬 PGlite 87개에 들어 있음). ①에서 문항 5개를 승인할 때 T8을 통과한 것만 확인됨
 - [ ] **Step 5: Supabase MCP로 테이블, RLS 정책, 테이블 권한을 확인함**
   - 연결 방법(강의 노트 8.4.2.2목)
     - 원격 MCP 주소 `https://mcp.supabase.com/mcp?project_ref=fhcsghdahvlbbgvahpkq`를 이 폴더의 local 범위로 등록함. `project_ref`가 다룰 프로젝트를 이것 하나로 한정함
