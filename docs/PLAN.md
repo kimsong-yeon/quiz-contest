@@ -500,16 +500,42 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 결과 5행: 출제자1·출제자2 `setter`, 응시자1·응시자2·응시자3 `player`
       - 확인 스크립트: `qz_profiles 전체 5행`, 5개 모두 공고 4장 표의 표시 이름과 역할이 같음(「공고와 다름」 0개)
     - 이 계정들로 실제 로그인되는지는 확인하지 않음(Step 5에서 사용자가 비밀번호를 넣어 확인함)
-- [ ] **Step 5: 배포 앱에서 확인**
+- [x] **Step 5: 배포 앱에서 확인**
   - 출제자1로 로그인 → 첫 화면에 `logout`과 `contest-new`가 보임
   - 응시자1로 로그인 → `contest-new`가 없음
   - 깃허브 로그인 → 깃허브 인증 → 배포 주소로 돌아와 `/onboarding`이 나옴
   - 역할을 고른 뒤 다시 고르려고 하면 「막힘」
   - 깃허브 계정으로 앱을 쓴 화면을 캡처함(3.3절 7번)
-- [ ] **Step 6: 커밋**
+  - 결과(2026-12-03, 배포 `253cdbc`)
+    - 클로드가 확인한 것(로그인 없이)
+      - `git push` 뒤 배포 앱의 `build-sha`가 11:37:52에 `253cdbc`로 바뀜(15초마다 `curl`로 읽음)
+      - `curl`: `/`, `/login` → 200. `/onboarding` → 307 `/login`. `/auth/callback`(코드 없음, 가짜 코드) → 307 `/login?error=github`
+      - `/login?error=github`의 표지: `login-email`, `login-password`, `login-submit`, `login-github`, `result`(「실패: 깃허브 로그인을 마치지 못했습니다. 다시 눌러 주세요」), `build-sha`(`253cdbc`), `submitter`
+      - 앱 안 브라우저에서 `login-github` → 깃허브 승인 화면. 돌아올 곳은 `https://quiz-contest-coral.vercel.app/auth/callback`. 승인은 누르지 않음
+    - 사용자가 크롬에서 한 것(비밀번호는 사용자가 넣음. 대화에 올린 화면으로 확인함)
+      - 채점용 계정 5개 모두 로그인됨(R-02)
+        - 출제자1, 출제자2: 「출제자1(출제자)」처럼 이름과 역할, `contest-new`(「대회 열기」), `logout`이 보임
+        - 응시자1, 응시자2, 응시자3: 이름과 역할, `logout`이 보이고 `contest-new`는 없음
+        - 화면에 이름과 역할이 나온 것은 서버가 secret 키로 `qz_profiles`를 읽었다는 뜻이므로, Vercel의 `SUPABASE_SECRET_KEY`도 맞음(Step 2에서 남긴 확인)
+        - `contest-new`가 없는 것은 화면 처리임. 응시자의 대회 개최를 서버가 막는지는 Task 6(R-10)에서 시험함
+      - 깃허브 로그인(R-01): 깃허브 승인 → 배포 주소로 돌아와 역할 선택 화면 → 출제자, 표시 이름 `kimsong-yeon`(기본값)으로 정함 → 첫 화면에 「kimsong-yeon(출제자)」, `contest-new`, `logout`
+        - 끝까지 로그인됐으므로 Supabase에 넣은 깃허브 Client secret도 맞음(Step 1에서 남긴 확인)
+      - 역할을 다시 정하기(R-04 ①): 역할을 정하기 전에 `/onboarding`을 탭 2개에 열고, 첫째 탭에서 정한 뒤 둘째 탭에서 다른 역할로 제출 → `result`에 「막힘: 이미 역할을 정했습니다」
+        - 둘째 탭에는 양식이 그대로 있었으므로 화면이 아니라 서버(`createProfile`)가 거부한 것임
+      - 보고서용 캡처(출제자1, 응시자1~3, 출제자2, 깃허브 계정 첫 화면, 「막힘」 화면)는 사용자가 저장함
+    - 클로드가 DB를 읽어 확인함(secret 키로 읽기만 함, 이메일은 출력하지 않음)
+      - `auth 사용자 전체 6명, 채점용이 아닌 사용자 1명`, `qz_profiles 전체 6행`
+      - `로그인 방법 github, 깃허브 아이디 kimsong-yeon, 프로필 1행 kimsong-yeon/setter (만든 시각 2026-12-03T02:54:27…+00:00)`
+      - 둘째 탭 제출 뒤에도 행은 1개이고 역할은 `setter` 그대로임
+    - 확인하지 않은 것
+      - 로그아웃 직후 화면은 보지 않음. 로그인한 사람이 `/login`에 오면 첫 화면으로 보내는데 다음 계정으로 계속 로그인됐으므로, 로그아웃은 된 것으로 봄
+      - 틀린 비밀번호로 로그인할 때의 「실패」
+      - `/contests/new`는 아직 없음(Task 6)
+- [x] **Step 6: 커밋**
   - `git add app lib`
   - `git commit -m "로그인, 역할 선택"`
   - `git push`
+  - 결과: Step 3 코드는 `253cdbc`로 이미 커밋하고 푸시함(Step 3 결과의 「커밋 순서」). 여기서는 Step 4, 5의 기록만 커밋하고, 푸시는 사용자에게 확인받음
 
 ### Task 6: 대회 개최와 대회 목록
 
