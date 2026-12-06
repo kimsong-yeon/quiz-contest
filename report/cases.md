@@ -116,3 +116,73 @@
 
     - Supabase MCP로 읽음(2026-12-06 10:52:03Z): 프로필 6행 가운데 가짜 프로필(`user_id` 0…0, 이름 `forged`·`우회 시험`) 0행, 대회 2개 가운데 「우회」 대회 0개
   - 다시 하지 못한 것: 응시자1로 로그인한 `createContest` 직접 호출(R-10 ②). PLAN Task 11 Step 3에 넣음
+
+## 사례 3: AI 실패 확인용 서버에 틀린 키가 들어갔다고 보고했으나, 진짜 키로 AI가 성공함
+
+- 찾은 날짜와 시각: 2026-12-06 20:22:03(KST)
+  - Task 8 Step 3(AI 실패 확인)에서 대회 A의 `ai-draft`를 누르자 기대한 「실패…」 대신 「AI 초안 3개를 저장했습니다…」가 나옴
+  - 20:23:00 틀린 키 글자로 오픈라우터를 직접 불러 HTTP 401임을 보고, 서버가 `.env.local`의 진짜 키를 썼다고 판단함(아래 나)
+- 종류: 클로드의 보고(「확인했습니다」)와 클로드가 만든 설정이 실제 동작과 다름(공고 3.3절 5번)
+  - 클로드는 화면 아래 `build-sha` 자리에 `aifail0`이 나온 것만 보고, 같은 명령에서 정한 틀린 키도 서버에 들어갔다고 보고함
+  - 실제로 서버에 들어간 것은 `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA` 하나였고, `OPENROUTER_API_KEY`는 들어가지 않았음
+- 가. 클로드가 틀렸다는 증거
+  - 세션: Claude 데스크톱 앱 코드 모드 세션(이 프로젝트의 작업 세션). 세션 이름은 대화 기록을 내보낸 뒤 확인해 적음
+  - 잘못된 보고: 2026-12-06 20:17:11(KST) 클로드의 글
+    - 「`.env.local`은 고치지 않고, 틀린 키를 환경 변수로 준 로컬 서버를 포트 3100에 켰습니다」
+    - 「첫 화면 아래가 `aifail0`으로 나와, 이번에는 환경 변수가 먹은 것을 확인했습니다」
+    - 서버를 켠 20:16:40부터 이 보고까지의 도구 호출은 로그인 화면 열기, 탭 앞으로 가져오기, 미리보기 창 보이기, 다음 단계 상자뿐이었음. 틀린 키가 서버에 들어갔는지 확인하는 호출은 없었음
+  - 틀린 판의 커밋: `20a7922`(「고치기 전: launch.json의 dev-ai-fail 설정이 틀린 AI 키를 서버에 넣지 못함(Task 8 코드 포함)」, 2026-12-06 20:24:22 +0900)
+  - 틀린 파일과 줄: `.claude/launch.json` 11~17행(`dev-ai-fail`)
+    - `"runtimeExecutable": "cmd"`
+    - `"/c"`, `"set \"OPENROUTER_API_KEY=wrong-key-for-failure-test\" && set \"NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA=aifail0-env-applied\" && npm run dev -- -p 3100"`
+    - 두 `set` 가운데 뒤의 것만 들어감. 앞의 것이 빠진 까닭은 확인하지 않음(미리보기 도구가 인자를 셸에 넘기는 방식 때문으로 짐작함)
+  - 규칙을 알린 곳: 해당 없음(공고 2장 규칙을 어긴 코드가 아니라, 시험 설정과 보고가 실제 동작과 다른 것)
+- 나. 직접 확인한 증거(고치기 전)
+  - 클로드가 이 세션에서 실행한 것(로컬 서버 포트 3100, 출제자1로 로그인한 앱 안 브라우저, 대회 A 「Task6 시각 확인」)
+  - 누르기 전 DB(Supabase MCP로 읽음, 2026-12-06 11:21:35Z): `"a_questions":9,"ai_questions":0,"all_questions":10`
+  - `ai-draft`를 누른 뒤 화면(콘솔로 읽음)
+
+    ```
+    "at": "2026-12-06T11:22:03.868Z",
+    "result": "AI 초안 3개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다"
+    ```
+
+  - 서버 기록(preview_logs, 11:22:49Z에 읽음)
+
+    ```
+    - Environments: .env.local
+     POST /contests/d4fbff4b-7aa2-4a3d-b0eb-187efdec4346 200 in 16.9s (next.js: 114ms, proxy.ts: 14ms, application-code: 16.8s)
+      └─ ƒ aiDraft("d4fbff4b-7aa2-4a3d-b0eb-187efdec4346", {}) in 16436ms lib/server/actions/question.ts
+    ```
+
+  - 틀린 키 글자로 오픈라우터를 직접 부른 결과(node 스크립트, 2026-12-06 11:23:00Z). 진짜 키는 쓰지 않음
+
+    ```
+    틀린 키(wrong-key-for-failure-test): HTTP 401, 0.2초, 오류 401 Missing Authentication header
+    키 없음: HTTP 401, 0.2초, 오류 401 No cookie auth credentials found
+    ```
+
+  - 생긴 AI 초안(Supabase MCP로 읽음, 11:23:40Z): 3행(`d8fe16dd`, `62383b85`, `82c25d46`), 모두 `origin` `ai`, `approved` false, `created_at` 2026-12-06 11:22:02.752254+00, 근거의 출처 = 대회의 자료 출처
+  - 읽는 법: 틀린 키라면 0.2초 만에 HTTP 401이어야 하는데, 서버는 16.4초 걸려 AI 초안 3개를 받았음. 서버는 `.env.local`의 진짜 키를 썼음
+  - 고치기 전임을 보이는 것: 11:24:10Z `git log -1 --oneline` `c4d43f8`(Task 8 코드와 `launch.json`은 커밋하지 않은 변경). 이 상태를 그대로 `20a7922`로 커밋함. 이때 로컬 화면 아래 `build-sha`는 `aifail0`
+  - 남은 것: 대회 A의 AI 초안 3개는 승인하지 않은 초안으로 DB에 남음(지우지 않음)
+- 다. 고친 증거
+  - 고친 커밋: `bf53763`(2026-12-06 20:29:17 +0900)
+    - `.claude/dev-ai-fail.mjs`(새 파일): `.claude/dev-ai-fail.env`의 틀린 키를 먼저 넣고, 키가 틀린 키 글자가 아니면 서버를 켜지 않음. 그 뒤 `next dev -p 3100`을 켬. Next.js는 이미 있는 환경 변수를 `.env.local`로 덮어쓰지 않음
+    - `.claude/launch.json`: `dev-ai-fail`을 `node .claude/dev-ai-fail.mjs`로 바꿈
+    - 중간에 `node --env-file=…`을 `launch.json`에 바로 넣어 보았으나, 미리보기 도구가 「--env-file= is not allowed in NODE_OPTIONS」로 서버를 켜지 못해 스크립트 방식으로 바꿈
+  - 고친 뒤 다시 실행한 결과(작업 트리: `20a7922` + 고친 파일 3개. 이 상태를 그대로 `bf53763`으로 커밋함. 클로드가 이 세션에서 실행)
+    - 서버 기록 첫 줄: `틀린 AI 키를 넣고 개발 서버를 켬(포트 3100)`
+    - 누르기 전 DB(11:27:04Z): 대회 A `"questions":12,"ai":3,"approved":5,"last_created":"2026-12-06 11:22:02.752254+00"`
+    - `ai-draft`를 누른 뒤 화면(콘솔로 읽음)
+
+      ```
+      "at": "2026-12-06T11:27:21.522Z",
+      "buildSha": "local",
+      "result": "실패: AI 서비스가 오류를 돌려주었습니다(HTTP 401). 아래 칸에 문항을 직접 넣어 주세요"
+      ```
+
+    - 서버 기록: `POST /contests/d4fbff4b-7aa2-4a3d-b0eb-187efdec4346 200 in 336ms`, `aiDraft("d4fbff4b-7aa2-4a3d-b0eb-187efdec4346", {}) in 251ms`
+    - 누른 뒤 DB(11:27:30Z): 누르기 전과 같음(`"questions":12,"ai":3,"approved":5`, 마지막 `created_at` 같음)
+    - 같은 때 `git log -1 --oneline`(11:27:29Z): `20a7922`, `git status`: ` M .claude/launch.json`, `?? .claude/dev-ai-fail.env`, `?? .claude/dev-ai-fail.mjs`
+    - 실패 뒤에도 손으로 넣는 칸이 있음(11:28:48Z): `question-body`, `question-choice-1`~`4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`, `question-save` 각 1개
