@@ -10,7 +10,7 @@ tools: Read, Grep, Glob, Bash
 
 - `CLAUDE.md`
 - `docs/DESIGN.md`의 1장(접근 제한 방식), 2.1항(환경 변수), 5장(DB가 막는 것), 6장(누구에게 무엇을 보내는가), 10장(일반 보안 수칙)
-- 공고 `docs/final-notice-261126.md`의 2장
+- 공고 `docs/final-notice-261204.md`의 2장
 - 리뷰 범위: 호출한 쪽이 준 범위. 없으면 `git diff HEAD`와 `git diff --cached`로 바뀐 파일, 커밋된 것이면 `git log -p -1`
 
 ## Bash 사용 제한

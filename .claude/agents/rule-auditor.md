@@ -8,7 +8,7 @@ tools: Read, Grep, Glob, Bash
 
 ## 먼저 읽을 것
 
-- 공고 `docs/final-notice-261126.md`의 2장(규칙)과 3.2절 5번(표지와 이름을 틀리면 채점이 멈춤)
+- 공고 `docs/final-notice-261204.md`의 2장(규칙)과 3.2절 5번(표지와 이름을 틀리면 채점이 멈춤)
 - `docs/PRD.md`의 4장(요구사항)과 6장(공고 해석)
 - `docs/DESIGN.md`의 4장(DB 구조), 5장, 7장, 8장(화면과 표지)
 - `docs/TEST-PLAN.md`의 3장

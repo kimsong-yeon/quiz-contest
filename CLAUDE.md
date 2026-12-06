@@ -2,7 +2,8 @@
 
 ## 프로젝트
 - 기말 과제: 공정한 온라인 퀴즈 대회 웹 앱(마감 2026-12-14 23:59 KST)
-- 규칙의 원본은 `docs/final-notice-261126.md`(PDF와 같은 내용)임
+- 규칙의 원본은 `docs/final-notice-261204.md`(12/4 보완판, `docs/final-notice-261204.pdf`와 같은 내용)임
+  - 옛 판 `docs/final-notice-261126.md`는 이전 커밋의 근거로 남겨 둠
   - 작업 전에 관련 절을 읽음
   - 공고와 다르게 판단한 곳이 있으면 작업 전에 먼저 말함
 - 스택: Next.js(Vercel 배포), Supabase(DB, 로그인, RLS), AI 문항 초안은 오픈라우터
