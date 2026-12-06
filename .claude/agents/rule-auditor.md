@@ -29,7 +29,7 @@ tools: Read, Grep, Glob, Bash
      - 「화면만」은 단추를 숨기거나 비활성으로 했을 뿐 서버나 DB가 검사하지 않는 경우임. 공고 2.4절에 따라 이것은 막은 것이 아님
    - 시험: `docs/TEST-PLAN.md`에 그 요구사항의 시험이 있고, 이번 변경에 맞는가
 3. 이름과 글자
-   - `data-testid`: 코드의 모든 `data-testid` 값을 모아 공고 2.6절 목록과 철자를 비교함. 목록에 없는 이름은 `resume-attempt`만 허용함
+   - `data-testid`: 코드의 모든 `data-testid` 값을 모아 공고 2.6절 목록과 철자를 비교함. 목록에 없는 이름은 허용하지 않음(이어 풀기 단추에도 붙이지 않음)
    - 테이블과 열: 공고 2.7.3항의 이름을 그대로 쓰는가(`qz_profiles.user_id`, `display_name`, `role`, `qz_contests.setter_id`, `starts_at`, `ends_at`, `qz_questions.body`, `choices`, `correct_choice`, `approved`, `qz_attempts.player_id`, `started_at`, `submitted_at`, `score`, `qz_responses.attempt_id`, `question_id`, `choice`)
    - `role` 값이 `setter`, `player`인가
    - `result`의 글이 「제출」, 「지각」, 「막힘」, 「실패」 가운데 하나로 시작하는가

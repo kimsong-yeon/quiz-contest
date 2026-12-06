@@ -2,6 +2,7 @@
 
 - 작성일: 2026-12-02
 - 근거: `docs/PRD.md`(커밋 `4b80fac`), 공고 `docs/final-notice-261126.md`(커밋 `0e8824d`)
+- 12/4 보완 공고 `docs/final-notice-261204.md`(커밋 `ed2f344`)를 반영함(2026-12-06): 7.4항, 8장
 - 「(정함)」 표시: 공고와 PRD가 정하지 않아 설계에서 정한 것. 바꾸려면 이 문서를 고침
 
 ## 1. 접근 제한 방식
@@ -286,13 +287,19 @@ DB 권한
   - `layout`은 `crypto`의 난수로 문항 순서와 선택지 순서를 섞어 만듦
   - 이미 응시가 있으면 새로 만들지 않고, 미제출이면 응시 화면으로, 제출했으면 「막힘: 이미 응시함」
 - 이어 풀기
-  - 대회 화면은 미제출 응시가 있으면 `start-attempt` 대신 「이어 풀기」 단추(`data-testid="resume-attempt"`)를 보임
+  - 대회 화면은 미제출 응시가 있으면 `start-attempt` 대신 「이어 풀기」 단추를 보임
+    - 이 단추에는 `data-testid`를 붙이지 않음. 공고 2.6절 목록에 없는 이름은 2.6.11 점검 코드의 ② 줄(오타 의심)에 걸림(12/6 고침)
+  - 응시 화면은 미제출 응시가 있으면 제한 시간이나 종료 시각이 지났어도 문항과 선택지를 보임. 다른 화면으로 보내지 않음(2.2절 5번, 12/4 보완)
   - 응시 화면은 들어올 때마다 DB의 응시와 `layout`을 읽어 같은 순서로 보임
+- 응시 화면 구성(2.6.6, 12/4 보완)
+  - 그 응시의 문항 전체를 `layout` 순서대로 1개 화면에 보임. 「다음」 단추를 두지 않음
+  - 문항마다 `attempt-question` 요소 1개를 두고, 그 문항의 `answer-choice` 4개를 그 요소 안에 둠(예: `<li data-testid="attempt-question">` 안의 라디오 4개)
 - 답을 고르면 그때마다 서버에 저장함(미제출일 때만). 새로 고침해도 고른 답이 남음
+  - 제한 시간이 지난 뒤에도 미제출이면 저장함. 시간으로 막지 않음(DB의 T7도 제출했는지만 봄)
 - 남은 시간
   - 서버가 `started_at`과 서버 현재 시각을 같이 보내고, 브라우저는 그 차이로 남은 시간을 셈
   - 0이 되면 「제한 시간이 지났습니다. 지금 제출하면 지각(0점)입니다」를 보임
-  - 제출 단추는 그대로 둠(R-47)
+  - 문항, 선택지, 제출 단추는 그대로 두고 계속 고르고 낼 수 있음(R-47, 12/4 보완)
   - 자동 제출은 하지 않음
 - 제출(`submit-answers`)
   - 고른 답 전체를 보내고, 서버 액션이 `qz_submit_attempt`를 부름
@@ -328,17 +335,18 @@ DB 권한
 
 | 화면 | 주소 | 표지 |
 |---|---|---|
-| S1 첫 화면 | `/` | `contest-link`(대회마다), `contest-new`(출제자), `logout`(로그인 시) |
+| S1 첫 화면 | `/` | `contest-link`(대회마다. 시작 전·진행 중·끝난 대회 모두, 쪽 나누기 없이), `contest-new`(출제자), `logout`(로그인 시) |
 | S2 로그인 | `/login` | `login-email`, `login-password`, `login-submit`, `login-github` |
 | S3 역할 선택 | `/onboarding` | 없음 |
 | S4 대회 개최 | `/contests/new` | `contest-title`, `contest-starts`, `contest-ends`, `contest-save` |
-| S5 대회 화면 | `/contests/[id]` | 출제자: `source-text`, `source-save`, `ai-draft`, `question-body`, `question-choice-1`~`4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`, `question-save`, `question-approve`(초안마다). 응시자: `start-attempt` 또는 `resume-attempt`, `my-answers-link`. 모두: `leaderboard-link`, `result` |
-| S6 응시 화면 | `/contests/[id]/attempt` | `attempt-question`, `answer-choice`, `submit-answers`, `result` |
+| S5 대회 화면 | `/contests/[id]` | 출제자: `source-text`, `source-save`, `ai-draft`, `question-body`, `question-choice-1`~`4`, `question-correct`, `question-criterion`, `question-evidence`, `question-evidence-source`, `question-save`, `question-approve`(초안마다. 본문 글과 같은 카드 안). 응시자: `start-attempt`(새 응시일 때만. 이어 풀기 단추에는 표지 없음), `my-answers-link`. 모두: `leaderboard-link`, `result` |
+| S6 응시 화면 | `/contests/[id]/attempt` | `attempt-question`(문항 전체를 1개 화면에), `answer-choice`(그 문항의 `attempt-question` 안에 4개), `submit-answers`, `result` |
 | S7 내 답안 | `/contests/[id]/my` | `my-answers`, `my-score`, `my-answer-row`, `my-choice`, `correct-choice` |
 | S8 순위표 | `/contests/[id]/leaderboard` | `leaderboard-row`, `rank`, `name`, `score`, `elapsed` |
 | S9 응시 목록 | `/contests/[id]/attempts` | `leave-count`. 대회 화면의 링크 글자는 「응시 목록」 |
 
 - 자료 출처(`source_origin`) 칸은 `source-text` 옆에 두고, `source-save`가 함께 저장함
+- 문항 목록은 초안마다 카드(`<li>`) 1개: 본문 글, 선택지, 기준, 근거, 출처, `question-approve`. 한 카드에 다른 초안의 본문을 두지 않음(2.6.10, 12/4 보완)
 - 권한이 없는 화면에 들어오면 데이터 없이 `result`에 「막힘: 권한 없음」을 보임. 로그인이 필요한 화면은 `/login`으로 보냄
 
 ## 9. 코드 배치

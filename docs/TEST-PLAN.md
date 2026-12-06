@@ -2,6 +2,7 @@
 
 - 작성일: 2026-12-02
 - 근거: `docs/PRD.md`(커밋 `4b80fac`), `docs/DESIGN.md`(커밋 `6981b28`), `docs/PLAN.md`(커밋 `e89f5fd`), 공고 `docs/final-notice-261126.md`(커밋 `0e8824d`)
+- 12/4 보완 공고 `docs/final-notice-261204.md`(커밋 `ed2f344`)를 반영함(2026-12-06): R-15, R-21, R-29, R-43, R-44, R-47, R-93
 - PRD 요구사항 번호(R-xx)마다 시험 방법과 기대 결과를 적음. 「Task」 열은 `docs/PLAN.md`에서 그 시험을 하는 곳임
 
 ## 1. 원칙
@@ -58,13 +59,14 @@
 | R-12 | `isValidDuration` 경계값(6분, 6분-1초, 24시간, 24시간+1초). 화면에서 5분, 25시간, 6분, 24시간 대회 | V, P, S | V 통과. 5분·25시간은 「막힘」, 6분·24시간은 성공. SQL로 5분 대회를 넣으면 `ERROR`(제약) | 3, 6, 4 |
 | R-13 | `parseKstInput` 시험. `contest-starts`에 `2026-12-15T09:00`을 넣어 개최한 뒤 SQL로 `starts_at`을 읽음 | V, P, S | V 통과. `starts_at`이 `2026-12-15 00:00:00+00` | 3, 6 |
 | R-14 | 위 대회의 대회 화면 | P | 시작 `09:00`, 종료 시각이 한국 시각으로 보임 | 6 |
+| R-15 | ① 첫 화면 대회 목록 ② 쪽 나누기, 「더 보기」, 개수 제한이 있는지 코드와 화면 확인 | P | ① 시작 전, 진행 중, 끝난 대회가 모두 보임 ② 없음(`listContests`에 `limit`, `range`가 없음) | 6, 11 |
 
 ### 3.3 자료와 문항
 
 | 번호 | 시험 | 방법 | 기대 | Task |
 |---|---|---|---|---|
 | R-20 | 출제자2가 ① 출제자1 대회 화면을 엶 ② 숨은 입력 `contestId`나 `questionId`를 출제자1 것으로 바꿔 문항 저장, 승인, 자료 저장 | P, U, S | ① 문항 넣기 칸 없음 ② 모두 「막힘」, SQL로 읽은 출제자1 대회의 문항 수와 `approved`가 그대로임 | 7 |
-| R-21 | `source-text`에 자료를 넣고 `source-save` | P, S | SQL로 읽은 `source_text`, `source_origin`이 넣은 글과 같음 | 7 |
+| R-21 | ① `source-text`에 자료를 넣고 `source-save` ② 공고 2.6.10 순서: `source-text`에 자료를 넣고 `source-save` 없이 바로 문항을 채워 `question-save` | P, S | ①② SQL로 읽은 `source_text`, `source_origin`이 넣은 글과 같음 | 7 |
 | R-22 | 공고 2.6.10의 순서(본문, 선택지, 정답, 기준, 근거, 출처 → `question-save`) | P | 초안이 생기고 그 초안에 `question-approve`가 있음 | 7 |
 | R-23 | 저장 직후 SQL로 그 문항을 읽음 | S | `approved = false` | 7 |
 | R-24 | 승인 5개 + 초안 1개인 대회에 응시 | P | `attempt-question`이 5개이고 초안 본문이 없음 | 9 |
@@ -72,6 +74,7 @@
 | R-26 | 승인한 문항 | P | 그 문항에 `question-approve`가 없음 | 7 |
 | R-27 | 시작 시각이 지난 대회에서 ① 문항 저장, 승인, 자료 저장, AI 초안 ② SQL로 문항 넣기·고치기·지우기, 대회 시각 고치기·지우기 | U, S | ① 모두 「막힘」 ② 모두 `ERROR`(T3, T4) | 7, 4 |
 | R-28 | SQL로 문항의 `criterion`, `evidence`, `evidence_source`와 대회의 `source_text`를 읽음 | S | 화면에서 넣은 값과 같음 | 7 |
+| R-29 | 대회 화면에서 콘솔로 `question-approve`마다 그 단추가 든 카드(`li`)를 찾아 그 안의 글자를 봄 | P | 카드마다 그 초안의 본문이 글자로 있고, 다른 초안의 본문이 없음 | 7 |
 
 ### 3.4 AI 문항 초안
 
@@ -89,11 +92,11 @@
 | R-40 | 시작 전과 종료 뒤 대회에서 응시 시작(화면, 우회). SQL로 같은 응시 행 넣기 | P, U, S | 단추가 없거나 「막힘」. SQL은 `ERROR`(T5) | 9, 4 |
 | R-41 | 승인 문항 4개, 5개, 20개, 21개 대회에서 응시 시작 | P, U, S | 4개와 21개는 「막힘」(SQL도 `ERROR`), 5개와 20개는 시작됨 | 9, 4 |
 | R-42 | ① 미제출 상태에서 다시 시작 ② 제출 뒤 다시 시작 ③ 시작 단추를 빠르게 두 번 ④ SQL로 같은 응시자의 둘째 행 넣기 | P, U, S | ① 같은 응시로 감 ② 「막힘: 이미 응시함」 ③ SQL로 그 응시자의 행이 1개 ④ `ERROR`(유일 제약) | 9 |
-| R-43 | 응시 중 2문항 고르고 새로 고침, 대회 화면으로 갔다가 다시 들어옴 | P | 문항 순서, 선택지 순서, 고른 답, 남은 시간이 이어짐. 대회 화면에 `start-attempt` 없이 `resume-attempt` | 9 |
-| R-44 | ① `makeLayout`, `toOriginalChoice` 시험 ② 응시자1과 응시자2의 문항 순서 비교 ③ 화면 3번 자리를 고른 뒤 SQL로 `qz_responses.choice`를 읽음 | V, P, S | ① 통과 ② 순서가 다름(같으면 다른 대회로 한 번 더) ③ `layout`에서 3번 자리의 섞기 전 번호와 같음 | 3, 9 |
+| R-43 | 응시 중 2문항 고르고 새로 고침, 대회 화면으로 갔다가 다시 들어옴 | P | 문항 순서, 선택지 순서, 고른 답, 남은 시간이 이어짐. 대회 화면에 `start-attempt` 없이 「이어 풀기」 단추(표지 없음) | 9 |
+| R-44 | ① `makeLayout`, `toOriginalChoice` 시험 ② 응시자1과 응시자2의 문항 순서 비교 ③ 화면 3번 자리를 고른 뒤 SQL로 `qz_responses.choice`를 읽음 ④ 응시 화면에서 콘솔로 `attempt-question` 수와, 각 `attempt-question` 안의 `answer-choice` 수를 셈 | V, P, S | ① 통과 ② 순서가 다름(같으면 다른 대회로 한 번 더) ③ `layout`에서 3번 자리의 섞기 전 번호와 같음 ④ 승인 문항 수만큼 1개 화면에 있고 각 4개. 「다음」 단추 없음 | 3, 9 |
 | R-45 | ① `isLate` 경계값(5분, 5분+1ms) ② SQL로 `started_at`을 과거 값으로 넣은 응시 행 넣기 ③ 브라우저가 보내는 요청에 시각이 없는지 Network 확인 | V, S, P | ① 통과 ② 저장된 `started_at`이 `now()`(T5) ③ 시각을 보내지 않음 | 3, 4, 9 |
 | R-46 | 5문항 풀고 `submit-answers` | P | `result`가 「제출」로 시작함 | 9 |
-| R-47 | 시작 뒤 5분 넘게 기다렸다가 `submit-answers` | M, S | `result`가 「지각」으로 시작함. SQL로 `is_late = true`, `score = 0` | 9 |
+| R-47 | 채점 프로그램과 같은 순서: 시작 → 315초쯤 기다림 → 응시 화면을 새로 고침 → 답을 고름 → `submit-answers` | M, P, S | 새로 고친 화면에 `attempt-question`과 `answer-choice`가 그대로 있고 고를 수 있음(고른 답이 저장됨). `result`가 「지각」으로 시작함. SQL로 `is_late = true`, `score = 0` | 9 |
 | R-48 | 10분 대회에서 종료 1분 전에 시작 → 종료 뒤 3분(시작 뒤 4분)에 제출 | M, P | 「제출」, 순위표에 있음 | 9, 10 |
 | R-49 | 제출 뒤 ① 답 고르기와 제출을 우회해 부름 ② SQL로 `qz_responses`, `qz_attempts` 고치기 ③ `qz_submit_attempt`를 같은 응시로 두 번 부름 | U, S | ① 「막힘」, DB 변화 없음 ② `ERROR`(T6, T7) ③ 둘째는 거절 | 9, 4 |
 
@@ -150,7 +153,7 @@
 | R-90 | ① `git log -p --all`에서 `sb_secret_`, `sk-or-`, 채점용 비밀번호 찾기 ② `.next/static`에서 같은 글 찾기 ③ 배포 앱 페이지 원본과 Network에서 같은 글 찾기 | C, M | 모두 없음. ①의 비밀번호 검색은 사용자가 직접 실행함 | 11 |
 | R-91 | Vercel Production 주소를 엶 | P | 첫 화면이 보임 | 2 |
 | R-92 | SQL로 `information_schema.columns`에서 `qz_` 테이블과 열 목록을 읽어 공고 2.7.3항과 비교 | S | 공고의 테이블 5개와 열이 이름 그대로 모두 있음 | 4, 12 |
-| R-93 | 화면 S1~S9마다 공고 2.6.11의 표지 점검 코드 | P, M | 있어야 할 표지가 ①에 모두 있고, ②에는 `resume-attempt`만 | 11 |
+| R-93 | 화면 S1~S9마다 공고 2.6.11의 표지 점검 코드 | P, M | 있어야 할 표지가 ①에 모두 있고, ②는 비어 있음 | 11 |
 | R-94 | 로그인하지 않은 배포 첫 화면의 `build-sha`와 `git rev-parse --short=7 HEAD`(배포한 커밋) 비교. `submitter` 글 확인 | P, C | 같음. `submitter`가 「1928 김송연」 | 2 |
 
 ## 4. DB 직접 방어 시험
