@@ -6,6 +6,15 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "dev-ai-fail",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set \"OPENROUTER_API_KEY=wrong-key-for-failure-test\" && set \"NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA=aifail0-env-applied\" && npm run dev -- -p 3100"
+      ],
+      "port": 3100
     }
   ]
 }

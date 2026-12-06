@@ -3,9 +3,10 @@
 // S5 대회 화면의 출제자 칸(공고 2.6.4, 2.6.5, 설계 8장). 그 대회를 연 출제자에게만 보임(page.tsx가 가림)
 // 검사와 저장은 서버 액션이 함. 이 화면의 숨김(시작한 대회, 승인한 문항)은 그 위에 더한 표시임
 // - 자료 칸과 문항 칸을 한 양식에 둠. source-save는 자료만, question-save는 문항(자료가 바뀌었으면 자료도)을 저장함
+// - ai-draft는 자료 칸의 지금 값으로 AI 초안을 만듦(자료가 바뀌었으면 자료도 저장함)
 // - result는 화면에 하나만 두고 가장 최근 결과를 보임
 import { useActionState } from 'react'
-import { approveQuestion, saveQuestion, saveSource } from '../../../lib/server/actions/question'
+import { aiDraft, approveQuestion, saveQuestion, saveSource } from '../../../lib/server/actions/question'
 import type { SetterQuestion } from '../../../lib/server/queries'
 
 type State = { result: string; at: number; values: Record<string, string> | null }
@@ -70,10 +71,18 @@ export default function SetterPanel({
     initial,
   )
 
-  const pending = sourcePending || questionPending || approvePending
-  const formState = sourceState.at >= questionState.at ? sourceState : questionState
+  const [aiState, aiAction, aiPending] = useActionState(
+    async (_prev: State, form: FormData): Promise<State> => {
+      const r = await aiDraft(String(form.get('contestId') ?? ''), form)
+      return { result: r.result, at: Date.now(), values: snapshot(form) }
+    },
+    initial,
+  )
+
+  const pending = sourcePending || questionPending || approvePending || aiPending
+  const formState = [sourceState, questionState, aiState].reduce((a, b) => (b.at > a.at ? b : a))
   const v: Record<string, string> = formState.values ?? { source_text: sourceText, source_origin: sourceOrigin }
-  const latest = [sourceState, questionState, approveState].reduce((a, b) => (b.at > a.at ? b : a))
+  const latest = [sourceState, questionState, approveState, aiState].reduce((a, b) => (b.at > a.at ? b : a))
   const approvedCount = questions.filter((q) => q.approved).length
 
   return (
@@ -101,7 +110,15 @@ export default function SetterPanel({
           <p>
             <button data-testid="source-save" type="submit" formAction={sourceAction} disabled={pending}>
               자료 저장
+            </button>{' '}
+            <button data-testid="ai-draft" type="submit" formAction={aiAction} disabled={pending}>
+              AI로 문항 초안 만들기
             </button>
+          </p>
+          <p>
+            {aiPending
+              ? 'AI가 위 자료로 문항 초안을 만드는 중입니다(20초까지 걸릴 수 있음).'
+              : 'AI 초안 단추는 위 자료로 문항 3개를 만들어 초안으로 저장합니다. 실패하면 아래 칸에 문항을 직접 넣어 주세요.'}
           </p>
 
           <h3>문항 넣기</h3>

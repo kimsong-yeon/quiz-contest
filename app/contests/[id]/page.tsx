@@ -9,6 +9,9 @@ import { getContestView } from '../../../lib/server/queries'
 import { formatKst } from '../../../lib/rules/time'
 import SetterPanel from './SetterPanel'
 
+// 이 화면에서 부르는 서버 액션(ai-draft)은 오픈라우터를 20초까지 기다림. Vercel 함수 실행 시간을 30초로 둠
+export const maxDuration = 30
+
 export default async function ContestPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const viewer = await getViewer()

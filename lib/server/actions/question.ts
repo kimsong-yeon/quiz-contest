@@ -8,7 +8,8 @@ import { revalidatePath } from 'next/cache'
 import { adminClient } from '../supabase-admin'
 import { getViewer, type ActionResult } from '../auth'
 import { isUuid } from '../../rules/contest'
-import { checkApprovable, checkStructure } from '../../rules/approval'
+import { checkApprovable, checkStructure, norm } from '../../rules/approval'
+import { AiDraftError, generateDrafts } from '../openrouter'
 import {
   MAX_APPROVED,
   MAX_QUESTIONS,
@@ -135,6 +136,86 @@ export async function saveQuestion(contestId: string, form: FormData): Promise<A
     result: sourceSaved
       ? '자료와 문항을 저장했습니다. 문항은 초안이며, 승인해야 대회에서 씁니다'
       : '문항을 초안으로 저장했습니다. 승인해야 대회에서 씁니다',
+  }
+}
+
+// AI 초안 실패 글(공고 2.5절 2번, 2.6.4: 「실패」로 시작하고 손으로 넣는 칸을 안내함)
+const aiFailed = (why: string) => `실패: ${why}. 아래 칸에 문항을 직접 넣어 주세요`
+
+// ai-draft. 자료 칸의 지금 값으로 AI 초안을 만들어 origin = 'ai' 초안으로 저장함(설계 7.3항)
+// 승인 조건은 여기서 보지 않음. 손으로 넣은 문항과 똑같이 승인할 때 검사함(공고 2.5절 3번)
+export async function aiDraft(contestId: string, form: FormData): Promise<ActionResult> {
+  const own = await ownContestBeforeStart(contestId)
+  if (!own.ok) return { result: own.result }
+  const contest = own.contest
+
+  // 1. 자료 칸이 함께 왔고 저장된 자료와 다르면 먼저 저장함(설계 7.3항 2번)
+  let sourceText = contest.sourceText
+  let sourceOrigin = contest.sourceOrigin
+  if (form.has('source_text')) {
+    const input = parseSourceInput(form.get('source_text'), form.get('source_origin') ?? contest.sourceOrigin)
+    if (!input.ok) return { result: input.result }
+    if (input.sourceText !== contest.sourceText || input.sourceOrigin !== contest.sourceOrigin) {
+      const err = await writeSource(contest, input)
+      if (err) return { result: err }
+    }
+    sourceText = input.sourceText
+    sourceOrigin = input.sourceOrigin
+  }
+  if (sourceText === '') return { result: aiFailed('자료 칸이 비어 있어 AI 초안을 만들 수 없습니다') }
+
+  const { count, error: countError } = await adminClient()
+    .from('qz_questions')
+    .select('id', { count: 'exact', head: true })
+    .eq('contest_id', contest.id)
+  if (countError) return { result: SAVE_FAILED }
+  const room = MAX_QUESTIONS - (count ?? 0)
+  if (room <= 0) return { result: `막힘: 문항은 대회마다 ${MAX_QUESTIONS}개까지입니다` }
+
+  // 2. 오픈라우터를 부름(20초 제한). 실패하면 저장하지 않음
+  let drafts
+  try {
+    drafts = await generateDrafts(sourceText)
+  } catch (e) {
+    return { result: aiFailed(e instanceof AiDraftError ? e.reason : 'AI 초안을 만들지 못했습니다') }
+  }
+
+  // 3. 손으로 넣은 문항과 같은 구조 검사(길이 포함)를 통과한 것만 저장함. 근거의 출처는 대회의 자료 출처
+  const rows = drafts
+    .map((d) => ({
+      body: norm(d.body),
+      choices: d.choices.map(norm),
+      correct: d.correct,
+      criterion: norm(d.criterion),
+      evidence: norm(d.evidence),
+      evidenceSource: sourceOrigin,
+    }))
+    .filter((q) => checkStructure(q).length === 0)
+    .slice(0, room)
+  if (rows.length === 0) return { result: aiFailed('AI가 만든 문항의 구조나 길이가 맞지 않습니다') }
+
+  // approved는 넣지 않음(기본값 false). AI를 부르는 동안 대회가 시작했으면 T4가 막음
+  const { error } = await adminClient()
+    .from('qz_questions')
+    .insert(
+      rows.map((q) => ({
+        contest_id: contest.id,
+        body: q.body,
+        choices: q.choices,
+        correct_choice: q.correct,
+        criterion: q.criterion,
+        evidence: q.evidence,
+        evidence_source: q.evidenceSource,
+        origin: 'ai',
+      })),
+    )
+  if (error) {
+    if (error.code === 'P0001') return { result: STARTED }
+    return { result: SAVE_FAILED }
+  }
+  revalidatePath(`/contests/${contest.id}`)
+  return {
+    result: `AI 초안 ${rows.length}개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다`,
   }
 }
 
