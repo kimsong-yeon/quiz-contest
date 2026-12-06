@@ -3,8 +3,11 @@ import {
   TIME_OVER,
   formatRemaining,
   leaveMessage,
+  LEAVE_SETTLE_MS,
+  LEAVE_START,
   leaveStep,
   type LeaveEvent,
+  type LeaveState,
   parseLayout,
   remainingMs,
   shownChoices,
@@ -141,51 +144,76 @@ describe('startWindow', () => {
 })
 
 describe('leaveStep(화면 이탈 횟수 판정, 2.2절 8번)', () => {
-  // 사건마다 [사건, 그때 화면이 보이고(visible) 포커스가 있는가(present)]
-  function countLeaves(events: Array<[LeaveEvent, boolean]>): number {
-    let away = false
+  // 사건마다 [사건, 그때 화면이 보이고 포커스가 있는가(present), 시각(ms)]
+  function countLeaves(events: Array<[LeaveEvent, boolean, number]>): number {
+    let s: LeaveState = LEAVE_START
     let n = 0
-    for (const [event, present] of events) {
-      const r = leaveStep(away, event, present)
-      away = r.away
+    for (const [event, present, t] of events) {
+      const r = leaveStep(s, event, present, t)
+      s = r.state
       if (r.count) n += 1
     }
     return n
   }
 
-  it('Alt+Tab으로 나갔다 돌아온 1번은 1로 셈(12/6 배포 앱에서 관찰한 순서)', () => {
-    // 돌아올 때 아직 숨겨진 채 포커스를 받고(focus) 곧 잃은(blur) 뒤 보이게 됨(visible). 그 뒤 응시 화면을 클릭함
-    const once: Array<[LeaveEvent, boolean]> = [
-      ['focus', true],
-      ['blur', false],
-      ['hidden', false],
-      ['focus', false],
-      ['blur', false],
-      ['visible', false],
-      ['focus', true],
-    ]
-    expect(countLeaves(once)).toBe(1)
-    expect(countLeaves([...once, ...once.slice(1)])).toBe(2)
+  it('숨겨진 채 돌아오는 Alt+Tab 1번은 1로 셈(12/6 5dff7cd 배포 앱에서 관찰한 순서)', () => {
+    expect(
+      countLeaves([
+        ['focus', true, 83890],
+        ['blur', false, 88880],
+        ['hidden', false, 89760],
+        ['focus', false, 92220],
+        ['blur', false, 92230],
+        ['visible', false, 92230],
+      ]),
+    ).toBe(1)
+  })
+
+  it('보이는 채 돌아와 곧 포커스를 빼앗기는 경우를 섞은 Alt+Tab 2번은 2로 셈(12/6 d303c4f 배포 앱에서 관찰한 순서)', () => {
+    expect(
+      countLeaves([
+        ['focus', true, 13710],
+        ['blur', false, 19120],
+        ['hidden', false, 19970],
+        ['focus', false, 22170],
+        ['blur', false, 22180],
+        ['visible', false, 22220],
+        ['focus', true, 23090],
+        ['blur', false, 24900],
+        ['focus', true, 28870],
+        ['blur', false, 28880],
+      ]),
+    ).toBe(2)
   })
 
   it('다른 탭으로 갔다 오기(숨겨짐 → 보이게 됨) 2번은 2로 셈', () => {
-    const tab: Array<[LeaveEvent, boolean]> = [
-      ['hidden', false],
-      ['blur', false],
-      ['visible', true],
-      ['focus', true],
-    ]
-    expect(countLeaves([...tab, ...tab])).toBe(2)
+    expect(
+      countLeaves([
+        ['hidden', false, 1000],
+        ['blur', false, 1001],
+        ['visible', true, 3000],
+        ['focus', true, 3001],
+        ['hidden', false, 6000],
+        ['blur', false, 6001],
+        ['visible', true, 8000],
+        ['focus', true, 8001],
+      ]),
+    ).toBe(2)
   })
 
   it('나가 있는 동안 생긴 사건은 더 세지 않음', () => {
-    expect(countLeaves([['blur', false], ['hidden', false], ['blur', false], ['hidden', false]])).toBe(1)
+    expect(countLeaves([['blur', false, 0], ['hidden', false, 10], ['blur', false, 5000], ['hidden', false, 6000]])).toBe(1)
   })
 
   it('보이고 포커스가 있을 때만 돌아온 것으로 봄', () => {
-    expect(leaveStep(true, 'focus', false)).toEqual({ away: true, count: false })
-    expect(leaveStep(true, 'visible', false)).toEqual({ away: true, count: false })
-    expect(leaveStep(true, 'focus', true)).toEqual({ away: false, count: false })
-    expect(leaveStep(false, 'blur', false)).toEqual({ away: true, count: true })
+    const away: LeaveState = { away: true, backAt: null }
+    expect(leaveStep(away, 'focus', false, 0)).toEqual({ state: away, count: false })
+    expect(leaveStep(away, 'visible', false, 0)).toEqual({ state: away, count: false })
+    expect(leaveStep(away, 'focus', true, 0)).toEqual({ state: { away: false, backAt: 0 }, count: false })
+  })
+
+  it(`돌아온 뒤 ${LEAVE_SETTLE_MS}ms 안에 잃은 포커스는 세지 않고, 그 뒤에 잃으면 셈`, () => {
+    expect(countLeaves([['focus', true, 0], ['blur', false, LEAVE_SETTLE_MS - 1]])).toBe(0)
+    expect(countLeaves([['focus', true, 0], ['blur', false, LEAVE_SETTLE_MS]])).toBe(1)
   })
 })

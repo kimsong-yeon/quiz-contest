@@ -10,12 +10,14 @@ import { useEffect, useRef, useState } from 'react'
 import { recordLeave, saveChoice, submitAttempt } from '../../../../lib/server/actions/attempt'
 import type { AttemptQuestion } from '../../../../lib/server/queries'
 import {
+  LEAVE_START,
   TIME_OVER,
   formatRemaining,
   leaveMessage,
   leaveStep,
   remainingMs,
   type LeaveEvent,
+  type LeaveState,
 } from '../../../../lib/rules/attempt'
 
 const isProblem = (result: string) => result.startsWith('막힘') || result.startsWith('실패')
@@ -57,13 +59,13 @@ export default function AttemptClient({
   }, [serverNow])
 
   // 화면 이탈: 숨겨지거나(visibilitychange) 창이 포커스를 잃으면(blur) 1번만 셈
-  // 다시 셀 수 있게 푸는 것은 화면이 보이고 포커스도 있을 때만 함(leaveStep, 12/6 고침)
+  // 다시 셀 수 있게 푸는 것은 화면이 보이고 포커스도 있을 때만 하고, 돌아온 직후에 잠깐 잃은 포커스는 세지 않음(leaveStep, 12/6 고침)
   useEffect(() => {
-    let away = false
+    let leave: LeaveState = LEAVE_START
     const on = (event: LeaveEvent) => {
       const present = document.visibilityState === 'visible' && document.hasFocus()
-      const r = leaveStep(away, event, present)
-      away = r.away
+      const r = leaveStep(leave, event, present, Date.now())
+      leave = r.state
       if (!r.count || lockedRef.current) return
       recordLeave(contestId)
         .then((res) => {

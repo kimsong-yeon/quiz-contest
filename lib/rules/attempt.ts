@@ -65,13 +65,27 @@ export function leaveMessage(count: number): string {
 }
 
 // 화면 이탈 판정(2.2절 8번). 응시 화면이 사건을 받을 때마다 부름
+// - focus나 visible: 화면이 보이고 포커스도 있을 때(present)만 「돌아옴」으로 보고 그 시각(backAt)을 적음
 // - blur(창이 포커스를 잃음)나 hidden(숨겨짐): 나가 있지 않았으면 「나감」으로 바꾸고 1번 셈
-// - focus나 visible: 화면이 보이고 포커스도 있을 때(present)만 「돌아옴」으로 봄
-//   돌아올 때 숨겨진 채 포커스를 잠깐 받았다 잃는 경우가 있어서, focus 하나만으로 풀면 1번 나간 것을 2번 셈(12/6 관찰)
+//   다만 돌아온 뒤 LEAVE_SETTLE_MS 안에 생긴 것은 세지 않음
+// 12/6 배포 앱(Claude 앱 안 브라우저)에서 Alt+Tab으로 돌아올 때, 응시 화면이 포커스를 받고 0.01초 만에 다시 잃음
+// - 숨겨진 채 받는 경우(사례 5)와 보이는 채 받는 경우(사례 6)가 있었고, 둘 다 1번 나간 것을 2번 셌음
 export type LeaveEvent = 'blur' | 'hidden' | 'focus' | 'visible'
-export function leaveStep(away: boolean, event: LeaveEvent, present: boolean): { away: boolean; count: boolean } {
-  if (event === 'blur' || event === 'hidden') return { away: true, count: !away }
-  return { away: away && !present, count: false }
+export type LeaveState = { away: boolean; backAt: number | null }
+export const LEAVE_START: LeaveState = { away: false, backAt: null }
+export const LEAVE_SETTLE_MS = 300
+export function leaveStep(
+  state: LeaveState,
+  event: LeaveEvent,
+  present: boolean,
+  nowMs: number,
+): { state: LeaveState; count: boolean } {
+  if (event === 'focus' || event === 'visible') {
+    return present ? { state: { away: false, backAt: nowMs }, count: false } : { state, count: false }
+  }
+  if (state.away) return { state, count: false }
+  const bounced = state.backAt !== null && nowMs - state.backAt < LEAVE_SETTLE_MS
+  return { state: { away: true, backAt: state.backAt }, count: !bounced }
 }
 
 // 남은 시간(밀리초). 시작 때부터 5분. 지나면 0
