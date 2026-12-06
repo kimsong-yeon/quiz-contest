@@ -532,6 +532,9 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
         - `login-github`를 누르면 `github.com/login/oauth/authorize`로 감. 돌아올 곳은 `http://localhost:3000/auth/callback`
           - 앱 안 브라우저가 사용자의 깃허브에 로그인되어 있어 「Authorize quiz-contest」 화면이 나옴. 승인은 사용자 계정의 권한을 주는 일이라 누르지 않고 돌아옴
         - 서버 액션 우회(U): 로그인하지 않고 `curl`로 `createProfile`을 직접 부름(`Next-Action` 머리글, `role=setter`, 가짜 `user_id`) → `{"result":"막힘: 로그인이 필요합니다"}`. 그 뒤 `qz_profiles` 행 수 0개(secret 키로 읽기만 함)
+          - 12/6 정정(`report/cases.md` 사례 2): 이 호출은 형식이 틀렸음(입력 칸 이름을 `1_`로 시작하고 인자 목록 `0`을 먼저 보냄). 그래서 서버는 빈 양식을 받았음. 「`role=setter`, 가짜 `user_id`」는 서버에 닿지 않았음
+          - 결론(「막힘: 로그인이 필요합니다」)은 입력 칸을 읽기 전의 로그인 검사에서 난 것이라 같음
+          - 2026-12-06 19:32 맞는 형식(입력 칸은 `_1_`로 시작해 먼저, `0`은 마지막)으로 다시 함(로컬, `97764a6`) → `"result":"막힘: 로그인이 필요합니다"`. 12/6 19:52 MCP로 읽은 가짜 프로필(`user_id` 0…0, 이름 `forged`·`우회 시험`) 0행
     - 확인하지 않은 것
       - 이메일·비밀번호 로그인의 성공과 실패: 채점용 계정이 아직 없고, 비밀번호는 사용자가 넣음(Step 4, 5)
       - 깃허브 로그인을 끝까지 마치기, `/onboarding` 양식 제출, 다시 제출할 때의 「막힘」, `logout`, `contest-new`가 보이는지(Step 5)
@@ -637,6 +640,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
         - `/contests/new` → 307 `/login`
         - `/contests/abc`, `/contests/00000000-0000-0000-0000-000000000000`, `/contests/1' or '1'='1` → 404
         - 서버 액션 우회(U): 로그인하지 않고 `curl`로 `createContest`를 직접 부름 → `{"result":"막힘: 로그인이 필요합니다"}`. 그 뒤 `qz_contests` 0행(secret 키로 읽기만 함)
+          - 12/6 정정(사례 2): 형식이 틀렸음(입력 칸 이름을 `1_`로 시작하고 인자 목록 `0`을 먼저 보냄). 그래서 서버는 빈 양식을 받았음. 결론은 로그인 검사라 같음. 2026-12-06 19:31 배포 앱(`97764a6`)에 맞는 형식으로 다시 함 → `"result":"막힘: 로그인이 필요합니다"`
     - 확인하지 않은 것
       - 출제자가 대회를 여는 것, 시각이 한국 시각으로 저장·표시되는지, 응시자가 막히는지: 비밀번호는 사용자가 넣으므로 배포 앱에서 함(Step 2~4)
     - 커밋 순서: Step 2~4는 배포 앱에서 확인하므로, Step 5를 기다리지 않고 Step 1 코드를 지금 커밋함. 푸시(배포)는 사용자에게 확인받음
@@ -667,6 +671,10 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 로그인하지 않고 `curl`로 그 번호를 부름 → `{"result":"막힘: 로그인이 필요합니다"}`
       - 사용자가 앱 안 브라우저에서 응시자1로 로그인함. 클로드가 같은 페이지에서 `fetch`로 `Next-Action` 머리글을 붙여 `createContest`를 직접 부름 → `{"result":"막힘: 출제자만 대회를 열 수 있습니다"}`
       - 그 뒤 MCP로 읽음: 대회 1개, `우회 시험` 0행, 마지막으로 만든 시각은 Step 2의 대회 그대로
+      - 12/6 정정(사례 2): 위 두 호출도 형식이 틀렸음(입력 칸 이름을 `1_`로 시작하고 인자 목록 `0`을 먼저 보냄). 그래서 서버는 빈 양식을 받았음
+        - 결론은 입력 칸을 읽기 전의 로그인 검사와 역할 검사에서 난 것이라 같음
+        - 로그인 없는 호출은 2026-12-06 19:31 맞는 형식으로 다시 함 → `"result":"막힘: 로그인이 필요합니다"`
+        - 응시자1로 로그인한 호출은 다시 하지 않음(확인하지 않음). Task 11 Step 3에서 맞는 형식으로 다시 함
     - DB 쪽(R-10 ③, R-11 ②, R-12의 S)
       - T2(응시자 개최, 지난 시작 시각)는 Task 4 Step 4에서 Supabase에서 시험함(1번, 2번)
       - 5분 대회를 SQL로 넣으면 막히는지는 로컬 DB 시험(`tests/db/schema.local.mjs` 81번 줄)으로만 확인함. Supabase에서는 MCP가 읽기 전용이라 넣기를 시험하지 않음. 대신 MCP로 `pg_constraint`를 읽어 `qz_contests_duration`이 `CHECK (… >= '00:06:00' AND … <= '24:00:00')`, `convalidated: true`로 있는 것을 확인함
@@ -725,6 +733,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 코드의 `data-testid`가 모두 공고 2.6.11 점검 코드의 목록에 있음
       - 로컬(`npm run dev`, 로그인하지 않음)
         - 서버 액션 우회(U): `curl`로 `saveSource`, `saveQuestion`, `approveQuestion`을 직접 부름 → 셋 다 `{"result":"막힘: 로그인이 필요합니다"}`. 그 뒤 문항 0행, 「Task6 시각 확인」 대회의 자료 0자(MCP로 길이만 읽음)
+          - 12/6 정정(사례 2): 형식이 틀렸음(입력 칸 이름을 `1_`로 시작하고 인자 목록 `0`을 먼저 보냄). 그래서 서버는 빈 양식을 받았음. 결론은 로그인 검사라 같음. 2026-12-06 19:31 배포 앱(`97764a6`)에 맞는 형식으로 다시 함 → 셋 다 `"result":"막힘: 로그인이 필요합니다"`
         - 대회 화면에 `source-text`, `question-body`, `question-approve`, `result`, `correct_choice`가 0개
     - 확인하지 않은 것: 출제자 칸을 실제로 쓰는 것, 승인 조건, 남의 대회, 시작 뒤 잠금. 비밀번호는 사용자가 넣으므로 배포 앱에서 함(Step 2~5)
     - 함께 찾은 것: 설계 8장 S5의 `resume-attempt`는 공고 2.6.11 점검 코드의 목록에 없는 이름임(② 줄에 걸림). Task 9에서 이어 풀기 단추에는 표지를 붙이지 않거나 설계를 고침
@@ -898,6 +907,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - 지적마다 직접 실행해 확인한 결과와 받아들였는지를 `report/cases.md`에 적음(3.3절 3번, 5번)
 - [ ] **Step 3: 직접 공격 시험**
   - Task 4 Step 3의 `curl`을 다시 실행함
+  - 12/6 사례 2에서 다시 하지 못한 것: 응시자1로 로그인해 `createContest`를 맞는 형식(TEST-PLAN 2장 U)으로 직접 부름(R-10 ②)
   - 채점용 응시자 계정의 로그인 토큰으로도 같은 요청을 보냄
     - 토큰 받기: `curl -s -X POST "%SB_URL%/auth/v1/token?grant_type=password" -H "apikey: %SB_PUB%" -H "Content-Type: application/json" -d "{\"email\":\"haewoong150+player1@gmail.com\",\"password\":\"(쪽지의 비밀번호)\"}"`
     - 받은 `access_token`을 `-H "Authorization: Bearer (토큰)"`로 붙임
