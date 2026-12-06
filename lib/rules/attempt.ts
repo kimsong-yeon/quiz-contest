@@ -64,6 +64,16 @@ export function leaveMessage(count: number): string {
   return `응시 화면을 ${count}번 벗어났습니다. 이 횟수는 출제자에게 보입니다.`
 }
 
+// 화면 이탈 판정(2.2절 8번). 응시 화면이 사건을 받을 때마다 부름
+// - blur(창이 포커스를 잃음)나 hidden(숨겨짐): 나가 있지 않았으면 「나감」으로 바꾸고 1번 셈
+// - focus나 visible: 화면이 보이고 포커스도 있을 때(present)만 「돌아옴」으로 봄
+//   돌아올 때 숨겨진 채 포커스를 잠깐 받았다 잃는 경우가 있어서, focus 하나만으로 풀면 1번 나간 것을 2번 셈(12/6 관찰)
+export type LeaveEvent = 'blur' | 'hidden' | 'focus' | 'visible'
+export function leaveStep(away: boolean, event: LeaveEvent, present: boolean): { away: boolean; count: boolean } {
+  if (event === 'blur' || event === 'hidden') return { away: true, count: !away }
+  return { away: away && !present, count: false }
+}
+
 // 남은 시간(밀리초). 시작 때부터 5분. 지나면 0
 export function remainingMs(startedAtMs: number, nowMs: number): number {
   return Math.max(0, startedAtMs + LIMIT_MS - nowMs)

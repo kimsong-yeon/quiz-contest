@@ -3,6 +3,8 @@ import {
   TIME_OVER,
   formatRemaining,
   leaveMessage,
+  leaveStep,
+  type LeaveEvent,
   parseLayout,
   remainingMs,
   shownChoices,
@@ -135,5 +137,55 @@ describe('startWindow', () => {
     expect(startWindow(starts, ends, starts)).toBe('open')
     expect(startWindow(starts, ends, new Date('2026-12-15T00:09:59Z'))).toBe('open')
     expect(startWindow(starts, ends, ends)).toBe('ended')
+  })
+})
+
+describe('leaveStep(화면 이탈 횟수 판정, 2.2절 8번)', () => {
+  // 사건마다 [사건, 그때 화면이 보이고(visible) 포커스가 있는가(present)]
+  function countLeaves(events: Array<[LeaveEvent, boolean]>): number {
+    let away = false
+    let n = 0
+    for (const [event, present] of events) {
+      const r = leaveStep(away, event, present)
+      away = r.away
+      if (r.count) n += 1
+    }
+    return n
+  }
+
+  it('Alt+Tab으로 나갔다 돌아온 1번은 1로 셈(12/6 배포 앱에서 관찰한 순서)', () => {
+    // 돌아올 때 아직 숨겨진 채 포커스를 받고(focus) 곧 잃은(blur) 뒤 보이게 됨(visible). 그 뒤 응시 화면을 클릭함
+    const once: Array<[LeaveEvent, boolean]> = [
+      ['focus', true],
+      ['blur', false],
+      ['hidden', false],
+      ['focus', false],
+      ['blur', false],
+      ['visible', false],
+      ['focus', true],
+    ]
+    expect(countLeaves(once)).toBe(1)
+    expect(countLeaves([...once, ...once.slice(1)])).toBe(2)
+  })
+
+  it('다른 탭으로 갔다 오기(숨겨짐 → 보이게 됨) 2번은 2로 셈', () => {
+    const tab: Array<[LeaveEvent, boolean]> = [
+      ['hidden', false],
+      ['blur', false],
+      ['visible', true],
+      ['focus', true],
+    ]
+    expect(countLeaves([...tab, ...tab])).toBe(2)
+  })
+
+  it('나가 있는 동안 생긴 사건은 더 세지 않음', () => {
+    expect(countLeaves([['blur', false], ['hidden', false], ['blur', false], ['hidden', false]])).toBe(1)
+  })
+
+  it('보이고 포커스가 있을 때만 돌아온 것으로 봄', () => {
+    expect(leaveStep(true, 'focus', false)).toEqual({ away: true, count: false })
+    expect(leaveStep(true, 'visible', false)).toEqual({ away: true, count: false })
+    expect(leaveStep(true, 'focus', true)).toEqual({ away: false, count: false })
+    expect(leaveStep(false, 'blur', false)).toEqual({ away: true, count: true })
   })
 })

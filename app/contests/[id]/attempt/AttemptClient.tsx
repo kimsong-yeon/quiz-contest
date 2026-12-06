@@ -9,7 +9,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { recordLeave, saveChoice, submitAttempt } from '../../../../lib/server/actions/attempt'
 import type { AttemptQuestion } from '../../../../lib/server/queries'
-import { TIME_OVER, formatRemaining, leaveMessage, remainingMs } from '../../../../lib/rules/attempt'
+import {
+  TIME_OVER,
+  formatRemaining,
+  leaveMessage,
+  leaveStep,
+  remainingMs,
+  type LeaveEvent,
+} from '../../../../lib/rules/attempt'
 
 const isProblem = (result: string) => result.startsWith('막힘') || result.startsWith('실패')
 
@@ -49,29 +56,31 @@ export default function AttemptClient({
     return () => clearInterval(timer)
   }, [serverNow])
 
-  // 화면 이탈: 숨겨지거나(visibilitychange) 창이 포커스를 잃으면(blur) 1번만 셈. 돌아오면(focus, 보이게 됨) 다시 셀 수 있게 함
+  // 화면 이탈: 숨겨지거나(visibilitychange) 창이 포커스를 잃으면(blur) 1번만 셈
+  // 다시 셀 수 있게 푸는 것은 화면이 보이고 포커스도 있을 때만 함(leaveStep, 12/6 고침)
   useEffect(() => {
     let away = false
-    const leave = () => {
-      if (away || lockedRef.current) return
-      away = true
+    const on = (event: LeaveEvent) => {
+      const present = document.visibilityState === 'visible' && document.hasFocus()
+      const r = leaveStep(away, event, present)
+      away = r.away
+      if (!r.count || lockedRef.current) return
       recordLeave(contestId)
-        .then((r) => {
-          if ('count' in r) setLeaveCount(r.count)
+        .then((res) => {
+          if ('count' in res) setLeaveCount(res.count)
         })
         .catch(() => {})
     }
-    const back = () => {
-      away = false
-    }
-    const onVisibility = () => (document.visibilityState === 'hidden' ? leave() : back())
+    const onVisibility = () => on(document.visibilityState === 'hidden' ? 'hidden' : 'visible')
+    const onBlur = () => on('blur')
+    const onFocus = () => on('focus')
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('blur', leave)
-    window.addEventListener('focus', back)
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('focus', onFocus)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('blur', leave)
-      window.removeEventListener('focus', back)
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('focus', onFocus)
     }
   }, [contestId])
 
