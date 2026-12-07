@@ -143,7 +143,19 @@ const aiFailed = (why: string) => `실패: ${why}. 아래 칸에 문항을 직�
 
 // ai-draft. 자료 칸의 지금 값으로 AI 초안을 만들어 origin = 'ai' 초안으로 저장함(설계 7.3항)
 // 승인 조건은 여기서 보지 않음. 손으로 넣은 문항과 똑같이 승인할 때 검사함(공고 2.5절 3번)
+// AI 초안이 만들어지지 않은 실패는 모두 「실패」로 시작하고 손으로 넣는 칸을 안내함(공고 2.5절 2번, 3.1.1 ⑧)
+// - DB 읽기·쓰기 실패(SAVE_FAILED)도 손 입력 안내가 붙은 글로 바꿈(12/7 Task 11 리뷰)
+// - 예상하지 못한 오류로 던져진 것도 잡아서 같은 글로 돌려줌
 export async function aiDraft(contestId: string, form: FormData): Promise<ActionResult> {
+  try {
+    const r = await aiDraftSteps(contestId, form)
+    return r.result === SAVE_FAILED ? { result: aiFailed('처리 중에 저장하지 못했습니다') } : r
+  } catch {
+    return { result: aiFailed('처리 중에 오류가 났습니다') }
+  }
+}
+
+async function aiDraftSteps(contestId: string, form: FormData): Promise<ActionResult> {
   const own = await ownContestBeforeStart(contestId)
   if (!own.ok) return { result: own.result }
   const contest = own.contest

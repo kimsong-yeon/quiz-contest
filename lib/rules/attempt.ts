@@ -59,6 +59,12 @@ export function submitResult(score: number, isLate: boolean): string {
   return isLate ? '지각: 0점(제한 시간이 지났음)' : `제출: 점수 ${score}점`
 }
 
+// 이미 제출한 응시의 응시 화면에 다시 들어왔을 때의 결과. 다시 내는 것은 금지한 동작이므로 「막힘」으로 시작함(공고 2.2절 4번, 2.4절)
+// 12/7 Task 11 리뷰: 전에는 「제출: 점수 N점(이미 제출함)」이라 다시 낸 것이 접수된 것처럼 읽힐 수 있었음
+export function alreadySubmittedResult(score: number, isLate: boolean): string {
+  return `막힘: 이미 제출함. 제출한 답안은 고칠 수 없습니다(${isLate ? '지각 제출, 0점' : `점수 ${score}점`})`
+}
+
 // 응시 화면에 보이는 화면 이탈 횟수(공고 2.2절 8번의 예와 같은 글)
 export function leaveMessage(count: number): string {
   return `응시 화면을 ${count}번 벗어났습니다. 이 횟수는 출제자에게 보입니다.`

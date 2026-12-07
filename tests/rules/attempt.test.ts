@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   TIME_OVER,
+  alreadySubmittedResult,
   formatRemaining,
   leaveMessage,
   LEAVE_SETTLE_MS,
@@ -102,6 +103,13 @@ describe('submitResult', () => {
 
   it('지각 제출은 「지각」으로 시작하고 0점', () => {
     expect(submitResult(0, true)).toBe('지각: 0점(제한 시간이 지났음)')
+  })
+})
+
+describe('alreadySubmittedResult(제출한 뒤 응시 화면에 다시 들어옴)', () => {
+  it('「막힘」으로 시작하고 점수를 함께 보임. 「제출」이나 「지각」으로 시작하지 않음', () => {
+    expect(alreadySubmittedResult(3, false)).toBe('막힘: 이미 제출함. 제출한 답안은 고칠 수 없습니다(점수 3점)')
+    expect(alreadySubmittedResult(0, true)).toBe('막힘: 이미 제출함. 제출한 답안은 고칠 수 없습니다(지각 제출, 0점)')
   })
 })
 

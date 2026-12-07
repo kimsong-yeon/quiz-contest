@@ -33,6 +33,18 @@ function snapshot(form: FormData): Record<string, string> {
 
 const blocked = (result: string) => result.startsWith('막힘') || result.startsWith('실패')
 
+// 서버 액션 호출 자체가 던져지면(연결 끊김, 서버 시간 초과 등) 화면이 오류 화면으로 바뀌지 않게 「실패」 글로 바꿈(12/7 Task 11 리뷰)
+// AI 초안은 실패해도 손으로 넣는 칸을 안내해야 함(공고 2.5절 2번, 3.1.1 ⑧)
+const SEND_FAILED = '실패: 서버에 보내지 못했습니다. 잠시 뒤 다시 하세요'
+const AI_SEND_FAILED = '실패: AI 초안을 만들지 못했습니다(서버 연결 오류). 아래 칸에 문항을 직접 넣어 주세요'
+async function resultOf(call: () => Promise<{ result: string }>, failed: string): Promise<string> {
+  try {
+    return (await call()).result
+  } catch {
+    return failed
+  }
+}
+
 export default function SetterPanel({
   contestId,
   sourceText,
@@ -49,32 +61,32 @@ export default function SetterPanel({
   const [sourceState, sourceAction, sourcePending] = useActionState(
     async (_prev: State, form: FormData): Promise<State> => {
       // contestId는 숨은 입력에서 읽음. 바꿔서 보내도 서버가 대회 주인을 DB에서 다시 확인함
-      const r = await saveSource(String(form.get('contestId') ?? ''), form)
-      return { result: r.result, at: Date.now(), values: snapshot(form) }
+      const result = await resultOf(() => saveSource(String(form.get('contestId') ?? ''), form), SEND_FAILED)
+      return { result, at: Date.now(), values: snapshot(form) }
     },
     initial,
   )
   const [questionState, questionAction, questionPending] = useActionState(
     async (_prev: State, form: FormData): Promise<State> => {
-      const r = await saveQuestion(String(form.get('contestId') ?? ''), form)
+      const result = await resultOf(() => saveQuestion(String(form.get('contestId') ?? ''), form), SEND_FAILED)
       const values = snapshot(form)
-      if (!blocked(r.result)) for (const f of QUESTION_FIELDS) values[f] = '' // 저장되면 문항 칸만 비움
-      return { result: r.result, at: Date.now(), values }
+      if (!blocked(result)) for (const f of QUESTION_FIELDS) values[f] = '' // 저장되면 문항 칸만 비움
+      return { result, at: Date.now(), values }
     },
     initial,
   )
   const [approveState, approveAction, approvePending] = useActionState(
     async (_prev: State, form: FormData): Promise<State> => {
-      const r = await approveQuestion(form)
-      return { result: r.result, at: Date.now(), values: null }
+      const result = await resultOf(() => approveQuestion(form), SEND_FAILED)
+      return { result, at: Date.now(), values: null }
     },
     initial,
   )
 
   const [aiState, aiAction, aiPending] = useActionState(
     async (_prev: State, form: FormData): Promise<State> => {
-      const r = await aiDraft(String(form.get('contestId') ?? ''), form)
-      return { result: r.result, at: Date.now(), values: snapshot(form) }
+      const result = await resultOf(() => aiDraft(String(form.get('contestId') ?? ''), form), AI_SEND_FAILED)
+      return { result, at: Date.now(), values: snapshot(form) }
     },
     initial,
   )

@@ -5,7 +5,7 @@ import 'server-only'
 import { adminClient } from './supabase-admin'
 import type { Profile } from './auth'
 import { contestAudience, isUuid, type Audience } from '../rules/contest'
-import { parseLayout, shownChoices, shownPosition, submitResult } from '../rules/attempt'
+import { alreadySubmittedResult, parseLayout, shownChoices, shownPosition } from '../rules/attempt'
 import { isRevealed, revealAt } from '../rules/time'
 import { leaderboardRows, type FinishedAttempt, type LeaderboardRow } from '../rules/ranking'
 import { attemptStatus, myAnswerRows, type AnswerQuestion, type MyAnswerRow } from '../rules/results'
@@ -165,7 +165,7 @@ export async function getAttemptView(contestId: string, viewer: { userId: string
   const attempt = await findOwnAttempt(contestId, viewer.userId)
   if (!attempt) return { kind: 'blocked', contest, result: '막힘: 이 대회에 응시를 시작하지 않았습니다' }
   if (attempt.submitted_at) {
-    return { kind: 'submitted', contest, result: `${submitResult(attempt.score ?? 0, attempt.is_late === true)}(이미 제출함)` }
+    return { kind: 'submitted', contest, result: alreadySubmittedResult(attempt.score ?? 0, attempt.is_late === true) }
   }
 
   const layout = parseLayout(attempt.layout)
