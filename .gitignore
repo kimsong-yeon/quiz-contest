@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+# 이름이 .env로 끝나는 파일도 막음(12/7 Task 11 리뷰). 예외: 진짜 키가 아닌 AI 실패 시험용 파일(Task 8 Step 3)
+*.env
+!.claude/dev-ai-fail.env
 
 # Next.js / Node
 node_modules/

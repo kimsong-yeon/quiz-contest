@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { AUTH_COOKIE_OPTIONS } from './lib/server/auth-cookie'
 
 // 세션 갱신(Next.js 16에서는 middleware 대신 proxy라는 이름을 씀)
 // 화면(서버 컴포넌트)은 쿠키를 쓸 수 없으므로, 로그인 토큰이 만료되면 여기서 새로 받아 쿠키에 씀
@@ -12,6 +13,8 @@ export async function proxy(request: NextRequest) {
   if (!url || !key) return response
 
   const supabase = createServerClient(url, key, {
+    // 로그인 쿠키를 스크립트가 읽지 못하게 함(HttpOnly). setAll에서도 한 번 더 덮어씀
+    cookieOptions: AUTH_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return request.cookies.getAll()
@@ -19,7 +22,9 @@ export async function proxy(request: NextRequest) {
       setAll(cookiesToSet, cacheHeaders) {
         for (const { name, value } of cookiesToSet) request.cookies.set(name, value)
         response = NextResponse.next({ request })
-        for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options)
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, { ...options, ...AUTH_COOKIE_OPTIONS })
+        }
         // 새 토큰이 담긴 응답이 중간 캐시에 남지 않게 함
         for (const [k, v] of Object.entries(cacheHeaders ?? {})) response.headers.set(k, v)
       },
