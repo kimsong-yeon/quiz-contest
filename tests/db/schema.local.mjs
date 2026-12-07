@@ -52,10 +52,10 @@ await db.exec(`
   grant usage on schema public to anon, authenticated, service_role;
   create schema auth; create table auth.users (id uuid primary key);
 `)
+// 12/7 Task 12 Step 2부터 db/schema.sql은 운영 DB에서 내보낸 판임. 빈 DB에 한 번 적용하는 글이라 두 번째 적용은 하지 않음
+//   (손으로 쓴 옛 판은 다시 실행해도 되게 써서 2번 적용했음. 내보낸 판을 2번 적용하면 「relation "qz_profiles" already exists」로 멈춤)
 await db.exec(schema)
-console.log('schema.sql 1번째 적용: 성공')
-await db.exec(schema)
-console.log('schema.sql 2번째 적용(다시 실행): 성공')
+console.log('schema.sql 적용(빈 DB에 한 번): 성공')
 
 const U = {
   s1: '00000000-0000-0000-0000-00000000000a',
