@@ -33,7 +33,16 @@ export default async function AttemptPage({ params }: { params: Promise<{ id: st
           leaveCount={view.leaveCount}
         />
       ) : (
-        <p data-testid="result">{view.result}</p>
+        <>
+          <p data-testid="result">{view.result}</p>
+          {view.kind === 'submitted' && (
+            <p>
+              <Link data-testid="my-answers-link" href={`/contests/${contest.id}/my`}>
+                내 답안
+              </Link>
+            </p>
+          )}
+        </>
       )}
 
       <p>

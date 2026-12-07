@@ -6,6 +6,9 @@ import { adminClient } from './supabase-admin'
 import type { Profile } from './auth'
 import { contestAudience, isUuid, type Audience } from '../rules/contest'
 import { parseLayout, shownChoices, shownPosition, submitResult } from '../rules/attempt'
+import { isRevealed, revealAt } from '../rules/time'
+import { leaderboardRows, type FinishedAttempt, type LeaderboardRow } from '../rules/ranking'
+import { attemptStatus, myAnswerRows, type AnswerQuestion, type MyAnswerRow } from '../rules/results'
 
 // 대회 이름, 시작·종료 시각: 외부인을 포함해 모두에게 보냄
 export type ContestSummary = { id: string; title: string; starts_at: string; ends_at: string }
@@ -196,4 +199,155 @@ export async function getAttemptView(contestId: string, viewer: { userId: string
     })
   }
   return { kind: 'open', contest, questions, startedAt: attempt.started_at, leaveCount: attempt.leave_count }
+}
+
+// 대회 하나(이름, 시각, 출제자 번호). setter_id는 보는 사람을 가리는 데만 쓰고 화면에 보내지 않음
+async function readContest(contestId: string): Promise<(ContestSummary & { setter_id: string }) | null> {
+  if (!isUuid(contestId)) return null
+  const { data, error } = await adminClient()
+    .from('qz_contests')
+    .select('id, title, starts_at, ends_at, setter_id')
+    .eq('id', contestId)
+    .maybeSingle()
+  if (error) throw new Error('대회를 읽지 못함')
+  return (data as (ContestSummary & { setter_id: string }) | null) ?? null
+}
+
+function summary(row: ContestSummary): ContestSummary {
+  return { id: row.id, title: row.title, starts_at: row.starts_at, ends_at: row.ends_at }
+}
+
+// 응시자 번호 → 표시 이름. 이메일은 읽지 않음(qz_profiles에 이메일 열이 없음)
+async function readNames(ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  const { data, error } = await adminClient().from('qz_profiles').select('user_id, display_name').in('user_id', ids)
+  if (error) throw new Error('이름을 읽지 못함')
+  return new Map(((data ?? []) as Array<{ user_id: string; display_name: string }>).map((p) => [p.user_id, p.display_name]))
+}
+
+// S7 내 답안. 없는 대회면 null. 로그인과 역할은 page.tsx가 먼저 봄(requireProfile)
+// - 자기 응시를 제출한 응시자에게만 보냄. 응시 번호는 화면에서 받지 않고 로그인한 사용자로 찾음(남의 답안은 볼 수 없음)
+// - 정답 번호(correct_choice)는 정답 공개 시각(종료 + 5분)이 지난 뒤에만 DB에서 읽음. 시각은 이 서버의 시각으로 판정함
+export type MyAnswersView =
+  | { kind: 'blocked'; contest: ContestSummary; result: string }
+  | {
+      kind: 'ok'
+      contest: ContestSummary
+      score: number
+      isLate: boolean
+      revealed: boolean
+      revealAt: string
+      rows: MyAnswerRow[]
+    }
+
+export async function getMyAnswers(
+  contestId: string,
+  viewer: { userId: string; profile: Profile },
+): Promise<MyAnswersView | null> {
+  const row = await readContest(contestId)
+  if (!row) return null
+  const contest = summary(row)
+  if (viewer.profile.role !== 'player') {
+    return { kind: 'blocked', contest, result: '막힘: 응시자만 볼 수 있는 화면입니다' }
+  }
+  const attempt = await findOwnAttempt(contestId, viewer.userId)
+  if (!attempt) return { kind: 'blocked', contest, result: '막힘: 이 대회에 응시하지 않았습니다' }
+  if (!attempt.submitted_at) {
+    return { kind: 'blocked', contest, result: '막힘: 답안을 제출한 뒤에 볼 수 있습니다' }
+  }
+
+  const endsAt = new Date(contest.ends_at)
+  const revealed = isRevealed(endsAt, new Date())
+  const layout = parseLayout(attempt.layout)
+  if (!layout) throw new Error('문항 배치를 읽지 못함')
+  const ids = layout.map((x) => x.questionId)
+  const { data: qs, error: qError } = await adminClient()
+    .from('qz_questions')
+    .select(revealed ? 'id, body, choices, correct_choice' : 'id, body, choices')
+    .eq('contest_id', contestId)
+    .in('id', ids)
+  if (qError) throw new Error('문항을 읽지 못함')
+  const { data: rs, error: rError } = await adminClient()
+    .from('qz_responses')
+    .select('question_id, choice')
+    .eq('attempt_id', attempt.id)
+  if (rError) throw new Error('답안을 읽지 못함')
+
+  const rows = myAnswerRows(
+    layout,
+    (qs ?? []) as unknown as AnswerQuestion[],
+    (rs ?? []) as Array<{ question_id: string; choice: number }>,
+    revealed,
+  )
+  if (!rows) throw new Error('응시의 문항을 찾지 못함')
+  return {
+    kind: 'ok',
+    contest,
+    score: attempt.score ?? 0,
+    isLate: attempt.is_late === true,
+    revealed,
+    revealAt: revealAt(endsAt).toISOString(),
+    rows,
+  }
+}
+
+// S8 순위표. 외부인도 봄(2.3절 4번). 없는 대회면 null
+// 제출했고 지각이 아닌 응시만 DB에서 읽고, 행마다 순위, 이름, 점수, 걸린 시간만 돌려줌
+export async function getLeaderboard(contestId: string): Promise<{ contest: ContestSummary; rows: LeaderboardRow[] } | null> {
+  const row = await readContest(contestId)
+  if (!row) return null
+  const { data, error } = await adminClient()
+    .from('qz_attempts')
+    .select('player_id, score, started_at, submitted_at, is_late')
+    .eq('contest_id', contestId)
+    .not('submitted_at', 'is', null)
+    .eq('is_late', false)
+  if (error) throw new Error('순위표를 읽지 못함')
+  const attempts = (data ?? []) as FinishedAttempt[]
+  const names = await readNames([...new Set(attempts.map((a) => a.player_id))])
+  return { contest: summary(row), rows: leaderboardRows(attempts, names) }
+}
+
+// S9 응시 목록. 그 대회의 출제자에게만 보냄(2.2절 8번, 2.6.1). 없는 대회면 null
+// 응시마다 이름, 상태, 시작 시각, 화면 이탈 횟수. 점수와 답안은 보내지 않음(설계 6장 표)
+export type SetterAttemptRow = { name: string; status: string; startedAt: string; leaveCount: number }
+
+export type AttemptsView =
+  | { kind: 'blocked'; contest: ContestSummary; result: string }
+  | { kind: 'ok'; contest: ContestSummary; rows: SetterAttemptRow[] }
+
+export async function getAttemptsForSetter(
+  contestId: string,
+  viewer: { userId: string; profile: Profile },
+): Promise<AttemptsView | null> {
+  const row = await readContest(contestId)
+  if (!row) return null
+  const contest = summary(row)
+  if (contestAudience(viewer, row.setter_id) !== 'owner') {
+    return { kind: 'blocked', contest, result: '막힘: 권한 없음(이 대회를 연 출제자만 볼 수 있습니다)' }
+  }
+  const { data, error } = await adminClient()
+    .from('qz_attempts')
+    .select('player_id, started_at, submitted_at, is_late, leave_count')
+    .eq('contest_id', contestId)
+    .order('started_at', { ascending: true })
+  if (error) throw new Error('응시 목록을 읽지 못함')
+  const attempts = (data ?? []) as Array<{
+    player_id: string
+    started_at: string
+    submitted_at: string | null
+    is_late: boolean | null
+    leave_count: number
+  }>
+  const names = await readNames([...new Set(attempts.map((a) => a.player_id))])
+  return {
+    kind: 'ok',
+    contest,
+    rows: attempts.map((a) => ({
+      name: names.get(a.player_id) ?? '(이름 없음)',
+      status: attemptStatus(a),
+      startedAt: a.started_at,
+      leaveCount: a.leave_count,
+    })),
+  }
 }

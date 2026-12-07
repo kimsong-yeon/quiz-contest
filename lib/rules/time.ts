@@ -51,6 +51,11 @@ export function revealAt(endsAt: Date): Date {
   return new Date(endsAt.getTime() + LIMIT_MS)
 }
 
+// 정답 공개 시각이 되었는지. now는 서버 시각(브라우저 시각을 쓰지 않음)
+export function isRevealed(endsAt: Date, now: Date): boolean {
+  return now.getTime() >= revealAt(endsAt).getTime()
+}
+
 // 문제 풀이에 걸린 시간(초, 소수점 아래 버림)
 export function elapsedSeconds(startedAt: Date, submittedAt: Date): number {
   return Math.max(0, Math.floor((submittedAt.getTime() - startedAt.getTime()) / 1000))

@@ -6,6 +6,7 @@
 // - 남은 시간은 서버가 준 시작 시각과 서버 현재 시각으로 셈. 0이 되어도 고르고 낼 수 있음(지각, 자동 제출 없음)
 // - 화면을 벗어날 때(다른 탭, 다른 창) 1번씩 서버에 기록하고 돌려받은 횟수를 보임(2.2절 8번)
 // 막는 판정(제출 한 번, 지각, 남의 응시)은 서버 액션과 DB가 함. 이 화면의 비활성은 그 위에 더한 표시임
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { recordLeave, saveChoice, submitAttempt } from '../../../../lib/server/actions/attempt'
 import type { AttemptQuestion } from '../../../../lib/server/queries'
@@ -153,6 +154,13 @@ export default function AttemptClient({
         </button>
       </p>
       <p data-testid="result">{result}</p>
+      {submitted && (
+        <p>
+          <Link data-testid="my-answers-link" href={`/contests/${contestId}/my`}>
+            내 답안
+          </Link>
+        </p>
+      )}
     </>
   )
 }

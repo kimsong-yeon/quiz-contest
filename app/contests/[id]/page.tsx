@@ -3,6 +3,7 @@
 // 그 대회의 출제자에게만: 자료, 자료 출처, 문항(정답, 근거 포함), 문항 넣기와 승인(SetterPanel)
 //   다른 출제자, 응시자, 외부인에게는 getContestView가 이 데이터를 아예 돌려주지 않음
 // 응시자에게만: 자기 응시 상태에 따라 응시 시작(start-attempt) 또는 이어 풀기(PlayerPanel)
+// 링크: 순위표(leaderboard-link, 모두), 내 답안(my-answers-link, 응시자), 「응시 목록」(그 대회의 출제자)
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getViewer } from '../../../lib/server/auth'
@@ -45,9 +46,33 @@ export default async function ContestPage({ params }: { params: Promise<{ id: st
 
       {audience === 'player' && playerAttempt && <PlayerPanel contestId={contest.id} attempt={playerAttempt} />}
 
-      <p>
-        <Link href="/">첫 화면</Link>
-      </p>
+      <nav>
+        <ul>
+          {/* 순위표: 외부인을 포함해 모두에게 보임(2.6.1, 2.6.8) */}
+          <li>
+            <Link data-testid="leaderboard-link" href={`/contests/${contest.id}/leaderboard`}>
+              순위표
+            </Link>
+          </li>
+          {/* 내 답안: 응시자에게만. 제출하기 전에 누르면 내 답안 화면이 「막힘」을 보임(2.6.7) */}
+          {audience === 'player' && (
+            <li>
+              <Link data-testid="my-answers-link" href={`/contests/${contest.id}/my`}>
+                내 답안
+              </Link>
+            </li>
+          )}
+          {/* 응시 목록: 그 대회의 출제자에게만. 링크 글자는 「응시 목록」(2.6.1). 다른 사람이 주소로 들어오면 「막힘」 */}
+          {audience === 'owner' && (
+            <li>
+              <Link href={`/contests/${contest.id}/attempts`}>응시 목록</Link>
+            </li>
+          )}
+          <li>
+            <Link href="/">첫 화면</Link>
+          </li>
+        </ul>
+      </nav>
     </>
   )
 }
