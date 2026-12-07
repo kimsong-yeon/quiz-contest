@@ -109,7 +109,7 @@ describe('missingEvidence', () => {
 })
 
 describe('상한', () => {
-  it('승인 문항 20개, 문항 100개', () => {
+  it('응시 시작에 필요한 승인 문항은 20개 이하, 대회마다 문항은 100개까지', () => {
     expect(MAX_APPROVED).toBe(20)
     expect(MAX_QUESTIONS).toBe(100)
   })

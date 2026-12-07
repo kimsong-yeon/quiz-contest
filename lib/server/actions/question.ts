@@ -11,7 +11,6 @@ import { isUuid } from '../../rules/contest'
 import { checkApprovable, checkStructure, norm } from '../../rules/approval'
 import { AiDraftError, generateDrafts } from '../openrouter'
 import {
-  MAX_APPROVED,
   MAX_QUESTIONS,
   missingEvidence,
   parseSourceInput,
@@ -254,13 +253,8 @@ export async function approveQuestion(form: FormData): Promise<ActionResult> {
   if (!own.ok) return { result: own.result === NOT_OWNER ? NOT_OWN_QUESTION : own.result }
   if (q.approved) return { result: '막힘: 이미 승인한 문항입니다' }
 
-  const { count, error: countError } = await adminClient()
-    .from('qz_questions')
-    .select('id', { count: 'exact', head: true })
-    .eq('contest_id', q.contest_id)
-    .eq('approved', true)
-  if (countError) return { result: SAVE_FAILED }
-  if ((count ?? 0) >= MAX_APPROVED) return { result: `막힘: 승인한 문항은 대회마다 ${MAX_APPROVED}개까지입니다` }
+  // 승인 개수에는 상한을 두지 않음. 공고 2.2절 3번은 「응시 시작」만 승인 문항 5~20개로 제한함
+  // 21개 이상 승인한 대회는 응시 시작에서 서버(startAttempt)와 DB(T5)가 막음(12/7 바꿈. 전에는 21번째 승인을 막았음)
 
   const problems = checkApprovable(
     {

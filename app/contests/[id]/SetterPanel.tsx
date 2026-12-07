@@ -124,7 +124,10 @@ export default function SetterPanel({
           <h3>문항 넣기</h3>
           <ul>
             <li>저장하면 초안이 됩니다. 승인한 문항만 대회에서 씁니다.</li>
-            <li>승인한 문항 {approvedCount}개(응시를 시작하려면 5~20개)</li>
+            <li>
+              승인한 문항 {approvedCount}개(응시를 시작하려면 5~20개. 승인은 취소할 수 없으므로 20개를 넘게 승인하면 이
+              대회는 응시를 시작할 수 없습니다)
+            </li>
           </ul>
           <p>
             <label>

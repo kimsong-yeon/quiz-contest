@@ -3,7 +3,7 @@
 import { containsEvidence, norm, type QuestionInput } from './approval'
 
 export const MIN_APPROVED = 5 // 응시를 시작하려면 승인 문항이 5~20개여야 함(공고 2.2절 3번)
-export const MAX_APPROVED = 20 // 승인 취소 단추가 없으므로 21번째 승인을 막음
+export const MAX_APPROVED = 20 // 응시 시작 검사에만 씀. 승인 개수 자체에는 상한이 없음(공고 2.2절 3번, 12/7 바꿈)
 export const MAX_QUESTIONS = 100 // 대회마다 문항(초안 포함) 상한(설계 10장)
 export const SOURCE_TEXT_MAX = 20000 // DB의 source_text 길이 제약과 같음
 export const SOURCE_ORIGIN_MAX = 500 // DB의 source_origin 길이 제약과 같음
