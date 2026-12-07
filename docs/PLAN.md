@@ -1106,7 +1106,9 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 정답 공개 전 외부인 대회 화면(12:27:23Z, 시작 전이고 자료 294자·문항 18개가 있는 대회 A): `leaderboard-link`, `build-sha`, `submitter`뿐. 받은 원본(7682자), 화면 이동용 RSC 응답(4633자), 지금 화면에서 자료 문장 5개, 문항 본문 2개, `correct_choice`, `evidence`, `criterion`, `source_text`, `source_origin`, `setter_id`, 출제자1 번호, 「(정답)」 모두 0개
       - 확인하지 않음: 대회가 진행 중일 때 외부인 대회 화면의 원본(이번 G는 진행 중에 재지 못함)
     - 보고서 캡처용으로 대화 끝에서 다시 함(12:37:39Z, 배포 `fee911d`, 응시자1): 대회 H `start-attempt` → 「막힘: 끝난 대회입니다. 종료 시각 전에만 응시를 시작할 수 있습니다」(이미 끝나서 종료 규칙이 먼저 막음). 대회 G 내 답안 `my-score` 4, `my-answer-row` 5개, `correct-choice` 5개
-    - 대화 화면 캡처는 사용자가 맡음
+    - 대화 화면 캡처(3.3절 4번 첫째): 사용자가 찍어 대화에 붙임. 12:53:49Z Playwright 호출을 펼친 화면(입력 코드, 결과 `build-sha` `61ecba8`, 순위표 「1 응시자1 4 61」)
+      - 파일은 저장소 밖 `문서\보고서캡처\캡처1_Playwright_시험_a.webp`, `_b.webp`(보고서에 넣음)
+      - 클로드가 화면 조작 도구로 직접 찍으려 했으나 Claude 창이 캡처에 잡히지 않아 사용자가 찍음
 - [x] **Step 5: Supabase MCP로 접근 설정을 바꾸게 함**
   - 예: 함수 권한 회수를 다시 적용함
   - 대화 화면을 캡처함(3.3절 4번 셋째)
@@ -1126,7 +1128,10 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 데이터(12:25:32Z): 대회 8개, 「공격 시험」 대회 0개, 역할 6개 그대로. 배포 앱 순위표 HTTP 200
     - 보고서 캡처용으로 대화 끝에서 다시 읽음(읽기 전용 MCP, 12:37:53Z): 5개 테이블 모두 RLS 켬, 정책 0개, anon 읽기·넣기 없음, authenticated 읽기·고치기 없음, 권한 원문 `postgres=arwdDxtm/postgres service_role=arwd/postgres`
     - 끝난 뒤 사용자가 「해」라고 해 `claude mcp remove supabase-write -s local`로 쓰기 MCP 설정을 지움. 남은 설정은 `playwright`와 읽기 전용 `supabase`(`read_only=true`)
-    - 대화 화면 캡처는 사용자가 맡음
+    - 대화 화면 캡처: 사용자가 찍어 대화에 붙임. 파일은 저장소 밖 `문서\보고서캡처\`(보고서에 넣음)
+      - 3.3절 4번 둘째(확인): `캡처2_Supabase_권한확인*.webp` 5장. 12:51:00Z·12:37:53Z 읽기 전용 MCP 호출을 펼친 화면(질의문과 RLS·정책 수·역할별 권한 결과)
+      - 3.3절 4번 셋째(바꿈): `캡처3_Supabase_권한바꿈_b_보고서용.webp`. 클로드의 「함수 권한 SQL 17줄을 Supabase에 적용해도 될까요?」, 사용자의 「해」, `supabase-write: execute sql`을 펼친 SQL과 결과 `[]`가 한 화면에 보임. SQL과 결과 원문은 `캡처3_Supabase_권한바꿈_원문.txt`
+      - `_a_영어줄포함.webp`는 아래에 클로드가 실수로 영어로 쓴 안내 한 줄이 함께 찍혀 보고서에는 `_b`를 씀
 - [x] **Step 6: 비밀값이 커밋 기록에 없는지 확인**
   - 실행: `git log -p --all | findstr /C:"sb_secret_" /C:"sk-or-"`
   - 기대: 아무것도 나오지 않음
