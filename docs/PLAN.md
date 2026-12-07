@@ -999,25 +999,52 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - `getLeaderboard(contestId: string): Promise<Array<{ rank: number; name: string; score: number; elapsed: number }>>`
   - `getAttemptsForSetter(contestId: string, userId: string)`
 
-- [ ] **Step 1: 구현**
+- [x] **Step 1: 구현**
   - 표지는 설계 8장의 S7~S9를 따름
   - 대회 화면에 `leaderboard-link`, `my-answers-link`, 「응시 목록」 링크를 둠
-- [ ] **Step 2: 정답 공개 전후 확인**
+  - 결과: 코드 `38b2bae`. `npm test` 102개 통과(새 시험 16개: `isRevealed`, `myAnswerRows`, `attemptStatus`, `leaderboardRows`), `npm run build` 성공
+  - 정한 것
+    - 정답을 공개했는지는 Vercel 서버 시각으로 판정함(공고 2.2절 5번 「서버 시각」). 공개 전에는 `correct_choice`를 DB에서 읽지도 않음
+    - `my-answers-link`는 응시자에게 늘 보임. 제출 전에 누르면 내 답안 화면이 「막힘」을 보임. 응시 화면에서 제출한 뒤에도 보임
+    - 응시 목록에는 이름, 상태, 시작 시각, `leave-count`만 보이고 점수와 답안은 보이지 않음(설계 6장 표)
+    - 위 Produces의 모양을 조금 바꿈: `getMyAnswers`, `getAttemptsForSetter`는 `userId` 대신 보는 사람(번호와 역할)을 받고, `getLeaderboard`는 대회 이름도 함께 돌려줌
+  - 표지 점검(2.6.11과 같은 방식, 배포 앱 `38b2bae`): 내 답안, 순위표, 응시자의 대회 화면, 제출 뒤 응시 화면에서 ②(공고에 없는 이름)가 모두 「없음」
+- [x] **Step 2: 정답 공개 전후 확인**
   - 공개 전: `my-answer-row` 안에 「정답」, 「오답」, 「맞음」, 「틀림」, ✓가 없음
   - 공개 뒤(`ends_at` + 5분): `correct-choice`가 보임
-- [ ] **Step 3: 순위표 확인**
+  - 결과(배포 앱 `38b2bae`, 12/7)
+    - 출제자1이 대회 F 「Task10 정답 공개 확인」(`7be77bba…`, 16:48~17:00, 공개 17:05)을 열고 문항 5개를 승인함
+    - 응시자3: 07:48:16Z 시작, 07:48:34Z 제출, `result` 「제출: 점수 2점」(2개 맞힘, 2개 틀림, 1개 고르지 않음)
+    - 공개 전(07:48:50Z): `my-score` 2, 행 5개, `correct-choice` 0개, 행 안에 위 낱말 없음. 서버가 보낸 HTML에 틀린 문항과 고르지 않은 문항의 정답 글(「월요일」, 「14일」, 「2층」)과 정답 열 이름이 없음
+    - 공개 뒤(08:05:17Z): `correct-choice` 5개, 넣은 정답(오전 9시, 14일, 5권, 2층, 월요일)과 같음. 맞음 2개, 틀림 3개
+    - 공개가 지난 대회: E는 `my-score` 4, `correct-choice` 5개(맞음 4, 틀림 1). C는 지각이라 `my-score` 0
+    - 「막힘」: 응시하지 않은 대회 A는 「막힘: 이 대회에 응시하지 않았습니다」, 미제출인 대회 D는 「막힘: 답안을 제출한 뒤에 볼 수 있습니다」, 출제자1·2는 「막힘: 응시자만 볼 수 있는 화면입니다」. 모두 행 없음
+- [x] **Step 3: 순위표 확인**
   - 같은 점수·같은 초가 나오도록 응시 2개를 맞추기는 어려움. 동점 규칙은 Task 3의 `rankRows` 시험으로 증명함
   - 배포 앱에서는 지각과 미제출이 빠지는지 확인함
   - `rank`, `score`, `elapsed`에 숫자만 있고, 이메일이 없는지 확인함
-- [ ] **Step 4: 외부인 순위표 확인**
+  - 결과(배포 앱 `38b2bae`, DB 값과 같음)
+    - 대회 C: 1 응시자2 5 82, 2 응시자1 0 56. 지각 제출한 응시자3은 빠짐
+    - 대회 D: 비어 있음(미제출인 응시자3이 빠짐)
+    - 대회 E: 1 응시자3 4 228(종료 뒤에 낸 제시간 제출, Task 9 R-48)
+    - 대회 F: 1 응시자3 2 17(DB 17.68초를 버림)
+    - `rank`, `score`, `elapsed`는 숫자만. HTML에 이메일 모양 글자, `gmail`, `player_id`가 없음
+    - 동점(초 단위로 같으면 같은 순위, 1, 1, 3, 4)은 `leaderboardRows` 시험과 `rankRows` 시험으로 확인함
+- [x] **Step 4: 외부인 순위표 확인**
   - 로그인하지 않고 첫 화면 → 대회 → 순위표
-- [ ] **Step 5: 응시 목록 확인**
+  - 결과: 쿠키를 보내지 않는 요청으로 첫 화면(`logout` 없음) → `contest-link` 「Task9 응시 확인」 → `leaderboard-link` → 순위표(HTTP 200, 위 대회 C의 행). 외부인의 대회 화면에는 `my-answers-link`와 「응시 목록」이 없음
+- [x] **Step 5: 응시 목록 확인**
   - 출제자1은 응시마다 `leave-count`를 봄
   - 출제자2와 응시자는 「막힘」
-- [ ] **Step 6: 커밋**
+  - 결과(배포 앱 `38b2bae`)
+    - 출제자1: 대회 화면의 「응시 목록」 링크로 들어감. `leave-count`는 대회 C 0·0·14, D 3, E 0으로 DB와 같음. 응시가 없는 F는 「아직 응시가 없습니다」
+    - 출제자2: 대회 C·D 응시 목록 주소에서 「막힘: 권한 없음(이 대회를 연 출제자만 볼 수 있습니다)」. 서버가 보낸 HTML에 표, `leave-count`, 응시자 이름이 없음. 대회 화면에 「응시 목록」 링크 없음
+    - 응시자3: 대회 C·E 응시 목록 주소에서 같은 「막힘」. 표와 다른 응시자 이름 없음
+- [x] **Step 6: 커밋**
   - `git add -A`
   - `git commit -m "내 답안, 순위표, 응시 목록"`
   - `git push`
+  - 결과: 코드 `38b2bae`와 이 커밋
 
 ### Task 11: 허점 점검과 리뷰
 
