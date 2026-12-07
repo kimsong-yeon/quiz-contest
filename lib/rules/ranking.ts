@@ -36,7 +36,7 @@ export function leaderboardRows(attempts: FinishedAttempt[], names: Map<string, 
           {
             name: names.get(a.player_id) ?? '(이름 없음)',
             score: a.score,
-            elapsed: elapsedSeconds(new Date(a.started_at), new Date(a.submitted_at)),
+            elapsed: elapsedSeconds(a.started_at, a.submitted_at),
           },
         ]
       : [],

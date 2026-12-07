@@ -56,9 +56,30 @@ export function isRevealed(endsAt: Date, now: Date): boolean {
   return now.getTime() >= revealAt(endsAt).getTime()
 }
 
-// 문제 풀이에 걸린 시간(초, 소수점 아래 버림)
-export function elapsedSeconds(startedAt: Date, submittedAt: Date): number {
-  return Math.max(0, Math.floor((submittedAt.getTime() - startedAt.getTime()) / 1000))
+// DB(PostgREST)가 주는 시각 글자. 예: 2026-12-07T07:48:16.952903+00:00(초 아래 0~6자리, 끝은 Z나 ±hh:mm)
+const DB_TIME_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d{1,6})\d*)?(Z|[+-]\d{2}(?::?\d{2})?)$/
+
+// 시각 글자를 1970-01-01T00:00:00Z부터의 마이크로초로 바꿈
+// Date는 0.001초까지만 다뤄 그 아래를 버림. 그 값끼리 빼면 걸린 시간이 1초 많게 나올 수 있어(12/7 사례 7) 따로 셈
+export function epochMicros(value: string): number {
+  const m = DB_TIME_RE.exec(value.trim())
+  if (!m) {
+    const ms = Date.parse(value)
+    if (Number.isNaN(ms)) throw new Error(`시각을 읽지 못함: ${value}`)
+    return ms * 1000
+  }
+  const [, date, time, frac = '', zone] = m
+  const z = zone === 'Z' ? 'Z' : zone.length === 3 ? `${zone}:00` : `${zone.slice(0, 3)}:${zone.slice(-2)}`
+  const ms = Date.parse(`${date}T${time}${z}`)
+  if (Number.isNaN(ms)) throw new Error(`시각을 읽지 못함: ${value}`)
+  return ms * 1000 + Number(frac.padEnd(6, '0'))
+}
+
+// 문제 풀이에 걸린 시간(공고 2.2절 6번): submitted_at - started_at을 초로, 소수점 아래 버림
+// DB의 floor(extract(epoch from submitted_at - started_at))와 같은 값이 되게 DB 시각 글자를 그대로 받음
+export function elapsedSeconds(startedAt: string, submittedAt: string): number {
+  const micros = epochMicros(submittedAt) - epochMicros(startedAt)
+  return Math.max(0, Math.floor(micros / 1_000_000))
 }
 
 // 5분 이하에 제출하면 제시간, 5분을 넘으면 지각(PRD 6장 4번)

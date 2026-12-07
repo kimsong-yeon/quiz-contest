@@ -131,6 +131,34 @@ describe('leaderboardRows(순위표의 행)', () => {
     expect(rows[0].elapsed).toBe(82)
   })
 
+  // 12/7 사례 7: DB 시각은 0.000001초(마이크로초)까지 있음. 0.001초 아래를 버리고 빼면 1초 많게 나올 수 있었음
+  // 기대 값은 DB의 floor(extract(epoch from submitted_at - started_at))로 계산한 값(17, 59, 17)
+  it('걸린 시간은 DB 시각의 마이크로초까지 빼고 나서 소수점 아래를 버림', () => {
+    const cases: Array<[string, string, number]> = [
+      ['2026-12-07T00:00:00.000900+00:00', '2026-12-07T00:00:18.000300+00:00', 17],
+      ['2026-12-07T00:00:00.999900+00:00', '2026-12-07T00:01:00.999100+00:00', 59],
+      ['2026-12-07T07:48:16.952903+00:00', '2026-12-07T07:48:34.637677+00:00', 17],
+    ]
+    for (const [started_at, submitted_at, expected] of cases) {
+      const rows = leaderboardRows([{ player_id: 'p1', score: 1, started_at, submitted_at, is_late: false }], names)
+      expect(rows[0].elapsed).toBe(expected)
+    }
+  })
+
+  it('걸린 시간이 마이크로초까지 다르면 다른 순위(초 단위로 같을 때만 같은 순위)', () => {
+    const rows = leaderboardRows(
+      [
+        { player_id: 'p1', score: 3, started_at: '2026-12-07T00:00:00.999900+00:00', submitted_at: '2026-12-07T00:01:00.999100+00:00', is_late: false },
+        { player_id: 'p2', score: 3, started_at: '2026-12-07T00:00:00.000000+00:00', submitted_at: '2026-12-07T00:01:00.000000+00:00', is_late: false },
+      ],
+      names,
+    )
+    expect(rows.map((r) => [r.rank, r.name, r.elapsed])).toEqual([
+      [1, '응시자가', 59],
+      [2, '응시자나', 60],
+    ])
+  })
+
   it('점수 내림차순, 같으면 걸린 시간 오름차순. 초 단위로 같으면 같은 순위, 다음은 건너뜀(1, 1, 3, 4)', () => {
     const rows = leaderboardRows(
       [
