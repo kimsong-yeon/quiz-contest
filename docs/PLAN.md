@@ -1053,13 +1053,18 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
 - Modify: 점검에서 고칠 파일
 - Create: `report/cases.md`(사례 기록)
 
-- [ ] **Step 1: 표지 점검**
+- [x] **Step 1: 표지 점검**
   - 화면마다 공고 2.6.11의 표지 점검 코드를 콘솔에서 실행함
   - 기대: 그 화면에 있어야 할 표지가 ①에 모두 있고, ②의 오타 의심은 비어 있음
   - 첫 화면: 시작 전, 진행 중, 끝난 대회가 모두 보이고 쪽 나누기나 「더 보기」가 없음(12/4 보완 2.6.1)
-- [ ] **Step 2: 리뷰어 실행**
+  - 결과(12/7, 배포 `a491c84`): 응시자·외부인 화면 10곳과 출제자 화면 5곳 모두 ② 없음. 첫 화면에 대회 6개, 「더 보기」 없음. 응시 화면은 문항 5개, 문항마다 선택지 4개, 「다음」 단추 없음
+- [x] **Step 2: 리뷰어 실행**
   - `security-reviewer`와 `rule-auditor`로 전체 코드를 점검함
   - 지적마다 직접 실행해 확인한 결과와 받아들였는지를 `report/cases.md`에 적음(3.3절 3번, 5번)
+  - 결과(12/7): `report/cases.md`의 사례 7과 「Task 11 리뷰어 지적의 처리」 표
+    - 고친 커밋: `9bffce1`(걸린 시간 마이크로초, 사례 7), `5f5f73d`(승인 20개 상한 뺌), `edf0932`(제출 뒤 응시 화면 「막힘」, AI 초안 실패마다 손 입력 안내), `1fab8c5`(쿠키 HttpOnly·Secure, 보안 머리글, `.gitignore`)
+    - 배포 `d4492d7`에서 다시 확인함(순위표 걸린 시간, 응시 화면 결과, 머리글, 쿠키, 다시 로그인)
+    - 확인하지 않음: 승인 21개 대회에서 응시 시작이 「막힘」인지(Step 4에서 함)
 - [ ] **Step 3: 직접 공격 시험**
   - Task 4 Step 3의 `curl`을 다시 실행함
   - 12/6 사례 2에서 다시 하지 못한 것: 응시자1로 로그인해 `createContest`를 맞는 형식(TEST-PLAN 2장 U)으로 직접 부름(R-10 ②)
@@ -1067,6 +1072,11 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 토큰 받기: `curl -s -X POST "%SB_URL%/auth/v1/token?grant_type=password" -H "apikey: %SB_PUB%" -H "Content-Type: application/json" -d "{\"email\":\"haewoong150+player1@gmail.com\",\"password\":\"(쪽지의 비밀번호)\"}"`
     - 받은 `access_token`을 `-H "Authorization: Bearer (토큰)"`로 붙임
   - 기대: 모두 permission denied
+  - 결과(12/7, 배포 `a491c84`)
+    - publishable 키만(anon, 08:11:28Z): 테이블·정답 열·쓰기·함수 요청 10개 모두 `42501`, HTTP 401
+    - 응시자1의 로그인 토큰(authenticated, 08:18:54Z): 테이블 5개, 정답 열, 대회 넣기, 역할, 점수, 함수 3개 등 12개 모두 `42501`, HTTP 403
+    - 응시자1이 `createContest`를 맞는 형식으로 직접 부름(08:18:21Z): 「막힘: 출제자만 대회를 열 수 있습니다」. DB 대회 수는 6개 그대로
+    - 쓰기 요청은 없는 번호(`00000000-…`) 행만 고르게 보내 실제 데이터를 바꾸지 않음
 - [ ] **Step 4: Playwright MCP로 배포 앱의 기본 기능 8가지를 차례로 시험**
   - 대화 화면을 캡처함(3.3절 4번)
 - [ ] **Step 5: Supabase MCP로 접근 설정을 바꾸게 함**
@@ -1077,6 +1087,8 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
   - 실행: `git log -p --all | findstr /C:"sb_secret_" /C:"sk-or-"`
   - 기대: 아무것도 나오지 않음
   - 채점용 비밀번호 5개도 같은 방법으로 찾음. 기대: 없음
+  - 결과(12/7, `a491c84`까지의 기록): `sb_secret_`나 `sk-or-` 뒤에 8자 이상 이어지는 글 0개, `eyJ`로 시작하는 토큰 모양 0개, 작업 트리 0개 파일. `.env.local`은 `.gitignore`로 빠짐
+  - 확인하지 않음: 채점용 비밀번호 검색(사용자가 직접 실행할 명령을 드렸고 결과를 아직 받지 않음)
 - [ ] **Step 7: 고친 것마다 커밋**
   - 「모든 작업에 공통」의 순서를 따름
 
