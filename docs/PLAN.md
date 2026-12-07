@@ -1105,6 +1105,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 다시 잰 값(12:19:21Z): 표지는 `leaderboard-link`, `build-sha`, `submitter`뿐. 받은 원본과 지금 화면 모두 자료 문장, `correct_choice`, `source_text`, `source_origin`, `setter_id`, 출제자1·응시자1 번호, 「응시 목록」, `leave-count` 0개
       - 정답 공개 전 외부인 대회 화면(12:27:23Z, 시작 전이고 자료 294자·문항 18개가 있는 대회 A): `leaderboard-link`, `build-sha`, `submitter`뿐. 받은 원본(7682자), 화면 이동용 RSC 응답(4633자), 지금 화면에서 자료 문장 5개, 문항 본문 2개, `correct_choice`, `evidence`, `criterion`, `source_text`, `source_origin`, `setter_id`, 출제자1 번호, 「(정답)」 모두 0개
       - 확인하지 않음: 대회가 진행 중일 때 외부인 대회 화면의 원본(이번 G는 진행 중에 재지 못함)
+    - 보고서 캡처용으로 대화 끝에서 다시 함(12:37:39Z, 배포 `fee911d`, 응시자1): 대회 H `start-attempt` → 「막힘: 끝난 대회입니다. 종료 시각 전에만 응시를 시작할 수 있습니다」(이미 끝나서 종료 규칙이 먼저 막음). 대회 G 내 답안 `my-score` 4, `my-answer-row` 5개, `correct-choice` 5개
     - 대화 화면 캡처는 사용자가 맡음
 - [x] **Step 5: Supabase MCP로 접근 설정을 바꾸게 함**
   - 예: 함수 권한 회수를 다시 적용함
@@ -1123,15 +1124,22 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 바꾼 뒤 읽기(12:25:04Z): 함수 11개의 권한이 바꾸기 전과 같음(이미 같은 권한이었으므로 다시 적용해도 그대로)
     - 바꾼 뒤 공격(12:25:16Z): anon 13개 `HTTP 401 42501`, authenticated 13개 `HTTP 403 42501`
     - 데이터(12:25:32Z): 대회 8개, 「공격 시험」 대회 0개, 역할 6개 그대로. 배포 앱 순위표 HTTP 200
+    - 보고서 캡처용으로 대화 끝에서 다시 읽음(읽기 전용 MCP, 12:37:53Z): 5개 테이블 모두 RLS 켬, 정책 0개, anon 읽기·넣기 없음, authenticated 읽기·고치기 없음, 권한 원문 `postgres=arwdDxtm/postgres service_role=arwd/postgres`
+    - 끝난 뒤 사용자가 「해」라고 해 `claude mcp remove supabase-write -s local`로 쓰기 MCP 설정을 지움. 남은 설정은 `playwright`와 읽기 전용 `supabase`(`read_only=true`)
     - 대화 화면 캡처는 사용자가 맡음
-- [ ] **Step 6: 비밀값이 커밋 기록에 없는지 확인**
+- [x] **Step 6: 비밀값이 커밋 기록에 없는지 확인**
   - 실행: `git log -p --all | findstr /C:"sb_secret_" /C:"sk-or-"`
   - 기대: 아무것도 나오지 않음
   - 채점용 비밀번호 5개도 같은 방법으로 찾음. 기대: 없음
   - 결과(12/7, `a491c84`까지의 기록): `sb_secret_`나 `sk-or-` 뒤에 8자 이상 이어지는 글 0개, `eyJ`로 시작하는 토큰 모양 0개, 작업 트리 0개 파일. `.env.local`은 `.gitignore`로 빠짐
-  - 확인하지 않음: 채점용 비밀번호 검색(사용자가 직접 실행할 명령을 드렸고 결과를 아직 받지 않음)
-- [ ] **Step 7: 고친 것마다 커밋**
+  - 다시 확인(12/7, `fee911d`까지의 기록 17595줄): 위 세 모양 모두 커밋 기록 0줄, 추적 파일 0개. `.env.local`은 추적되지 않음(`.gitignore` 3행 `.env.*`)
+  - 채점용 비밀번호 5개(12/7, `fee911d`까지의 기록 17595줄)
+    - 사용자가 바탕 화면의 `비밀번호검사.cmd`로 `tests/secrets/password-history-check.ps1`(같은 파일)을 실행해 비밀번호를 화면에 보이지 않게 넣음. 스크립트는 같은 글자(대소문자 구분)가 든 줄의 개수만 결과 파일에 적음. 비밀번호는 대화와 파일 어디에도 없음
+    - 결과 파일(검사 시작 12:38:39Z): 계정 1~5 모두 「커밋 기록에서 찾은 줄 0 개」, 건너뛴 계정 없음
+    - 스크립트가 맞게 세는지는 먼저 평범한 낱말로 시험함: 있는 낱말 `qz_norm` 16줄, 없는 낱말 0줄
+- [x] **Step 7: 고친 것마다 커밋**
   - 「모든 작업에 공통」의 순서를 따름
+  - 결과: Task 11에서 고친 것은 `9bffce1`, `5f5f73d`, `edf0932`, `1fab8c5`로 하나씩 커밋하고 푸시함. 확인 기록은 `d4492d7`, `cc35d0f`, `fee911d`와 이 커밋
 
 ### Task 12: 문서, 보고서, 제출
 
