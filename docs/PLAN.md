@@ -1065,7 +1065,7 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 고친 커밋: `9bffce1`(걸린 시간 마이크로초, 사례 7), `5f5f73d`(승인 20개 상한 뺌), `edf0932`(제출 뒤 응시 화면 「막힘」, AI 초안 실패마다 손 입력 안내), `1fab8c5`(쿠키 HttpOnly·Secure, 보안 머리글, `.gitignore`)
     - 배포 `d4492d7`에서 다시 확인함(순위표 걸린 시간, 응시 화면 결과, 머리글, 쿠키, 다시 로그인)
     - 확인하지 않음: 승인 21개 대회에서 응시 시작이 「막힘」인지(Step 4에서 함)
-- [ ] **Step 3: 직접 공격 시험**
+- [x] **Step 3: 직접 공격 시험**
   - Task 4 Step 3의 `curl`을 다시 실행함
   - 12/6 사례 2에서 다시 하지 못한 것: 응시자1로 로그인해 `createContest`를 맞는 형식(TEST-PLAN 2장 U)으로 직접 부름(R-10 ②)
   - 채점용 응시자 계정의 로그인 토큰으로도 같은 요청을 보냄
@@ -1077,12 +1077,53 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 응시자1의 로그인 토큰(authenticated, 08:18:54Z): 테이블 5개, 정답 열, 대회 넣기, 역할, 점수, 함수 3개 등 12개 모두 `42501`, HTTP 403
     - 응시자1이 `createContest`를 맞는 형식으로 직접 부름(08:18:21Z): 「막힘: 출제자만 대회를 열 수 있습니다」. DB 대회 수는 6개 그대로
     - 쓰기 요청은 없는 번호(`00000000-…`) 행만 고르게 보내 실제 데이터를 바꾸지 않음
-- [ ] **Step 4: Playwright MCP로 배포 앱의 기본 기능 8가지를 차례로 시험**
+- [x] **Step 4: Playwright MCP로 배포 앱의 기본 기능 8가지를 차례로 시험**
   - 대화 화면을 캡처함(3.3절 4번)
-- [ ] **Step 5: Supabase MCP로 접근 설정을 바꾸게 함**
+  - 결과(12/7, 배포 `cc35d0f`, Playwright MCP의 크롬. 탭 0은 출제자1, 쿠키를 나눈 탭 「player」는 응시자1, 「outsider」는 로그인 없음)
+    - 로그인하지 않은 첫 화면: 대회 6개, 아래에 `cc35d0f`, `1928 김송연`. 콘솔 오류는 `favicon.ico` 404 하나뿐
+    - ⑦ 깃허브 로그인(08:55:36Z): `github.com/login`으로 가고, 주소 안에 `quiz-contest-coral.vercel.app/auth/callback`이 들어 있음
+    - ① 대회 열기(출제자1): G 「Task11 기본 기능 확인」(08:57:44Z), H 「Task11 승인 21개 확인」(08:57:54Z). 둘 다 18:10~18:25(한국 시각)로 넣었고 DB에는 09:10Z~09:25Z로 저장됨
+    - ② 자료와 문항: G에 지어낸 「별빛마을 과학관」 자료(21문장)를 넣고 문항 5개를 저장·승인함. 화면에 「승인한 문항 5개」
+    - ⑧ AI 초안(08:59:57Z): 약 4초 만에 「AI 초안 3개를 저장했습니다…」. 승인하지 않음
+    - R-41 준비: H에 문항 21개를 저장하고 21번 모두 「승인했습니다」(09:02:34Z). DB(09:02:42Z): G 승인 5·AI 초안 3·응시 0, H 승인 21·응시 0
+    - 응시자1 로그인: 사용자가 처음에 앱 안 브라우저에서 로그인해(09:06:18Z) player 탭은 쿠키 0개였음. player 탭에서 다시 로그인함(DB 09:09:13Z)
+    - ③ 응시와 제출(대회 G)
+      - 09:10:05Z `start-attempt` → 응시 화면. `attempt-question` 5개, `answer-choice` 20개. DB `started_at` 09:10:07.807Z
+      - 응시 화면 원본(12306자): 자료 문장 8개(근거 문장 5개 포함), `correct_choice`, `evidence`, `source_text`, `source_origin`, 「(정답)」 모두 0개
+      - 4개는 맞는 답, 특별전 문항만 틀린 답 「바람」을 고름. DB `qz_responses`의 고른 글이 화면에서 고른 글과 같음(선택지 순서를 섞은 문항 4개 포함)
+      - 09:11:08Z `submit-answers` → `result` 「제출: 점수 4점」. DB `submitted_at` 09:11:09.242Z, `score` 4, `is_late` false
+    - ④ 내 답안(09:11:23Z, 정답 공개 전): `my-score` 「4」, `my-answer-row` 5개, `my-choice` 5개. 원본(10422자)에 「정답」, 「(정답)」, 「맞음」, 「틀림」, 근거, 자료 문장 0개. 「문항별 결과는 2026-12-07 18:30(…종료 5분 뒤)부터」 안내
+      - 공개 뒤(12:19:30Z): `correct-choice` 5개. 「정답: 얼음 (틀림)」과 나머지 4개 「(맞음)」이 DB와 같음
+    - ⑤ 순위표(09:11:38Z): `leaderboard-row` 1개 「1 응시자1 4 61」. DB 시각 차이 61.43초에서 초 아래를 버린 값과 같음
+    - R-41(대회 H, 09:11:48Z): `start-attempt` → 「막힘: 승인한 문항이 5개 이상 20개 이하일 때만 응시할 수 있습니다(지금 21개)」
+      - 응시 화면 주소로 바로 들어가면 「막힘: 이 대회에 응시를 시작하지 않았습니다」, 문항 0개
+      - DB(09:12:03Z): H 응시 0개, 승인 21개 그대로
+    - ⑥ 외부인(쿠키 0개)
+      - 탭을 연 뒤 도구가 멈춰 사용자가 다시 시도를 요청함. 그래서 아래는 대회가 끝난 뒤(12:18Z, 한국 21:18)에 잼
+      - 12:18:59Z 첫 화면(`contest-link` 8개, 「로그인」) → G의 `contest-link` → `leaderboard-link` → 순위표 행 1개 「1 응시자1 4 61」
+      - 대회 화면 원본: 첫 시도는 스크립트가 주소가 바뀌기 전에 세어 첫 화면을 셌음. 이 값은 버리고 다시 잼
+      - 다시 잰 값(12:19:21Z): 표지는 `leaderboard-link`, `build-sha`, `submitter`뿐. 받은 원본과 지금 화면 모두 자료 문장, `correct_choice`, `source_text`, `source_origin`, `setter_id`, 출제자1·응시자1 번호, 「응시 목록」, `leave-count` 0개
+      - 정답 공개 전 외부인 대회 화면(12:27:23Z, 시작 전이고 자료 294자·문항 18개가 있는 대회 A): `leaderboard-link`, `build-sha`, `submitter`뿐. 받은 원본(7682자), 화면 이동용 RSC 응답(4633자), 지금 화면에서 자료 문장 5개, 문항 본문 2개, `correct_choice`, `evidence`, `criterion`, `source_text`, `source_origin`, `setter_id`, 출제자1 번호, 「(정답)」 모두 0개
+      - 확인하지 않음: 대회가 진행 중일 때 외부인 대회 화면의 원본(이번 G는 진행 중에 재지 못함)
+    - 대화 화면 캡처는 사용자가 맡음
+- [x] **Step 5: Supabase MCP로 접근 설정을 바꾸게 함**
   - 예: 함수 권한 회수를 다시 적용함
   - 대화 화면을 캡처함(3.3절 4번 셋째)
   - 바꾼 뒤 Task 4 Step 3을 다시 실행해 여전히 막히는지 확인함
+  - 결과(12/7, 배포 `cc35d0f`)
+    - 바꾸기 전 읽기(읽기 전용 MCP, 12:19:50Z)
+      - `qz_` 테이블 5개: RLS 켬, 정책 0개, anon·authenticated 권한 없음, `service_role`은 `arwd`
+      - 함수 11개: `qz_submit_attempt`, `qz_increment_leave`, `qz_norm`은 `service_role`만 실행, 트리거 함수 8개는 `postgres`만
+    - 공격 시험 스크립트: `tests/attack/rest-attack.mjs`(요청 13개를 publishable 키만, 응시자1 로그인 토큰으로 한 번씩), `tests/attack/pass-token.playwright.js`
+      - 키는 `.env.local`에서 읽고, 토큰은 player 탭의 응시자1 세션에서 꺼내 127.0.0.1로만 넘김. 둘 다 출력하지 않음
+      - 쓰기는 없는 번호(`00000000-…`) 행만 고름
+    - 바꾸기 전 공격(12:23:26Z): anon 13개 모두 `HTTP 401 42501`, authenticated 13개 모두 `HTTP 403 42501`
+    - 사용자가 「해」라고 한 뒤 쓰기 MCP(`supabase-write`)의 `execute_sql`로 `db/schema.sql` 513~529행(함수 권한 17줄)을 적용함. 오류 없음
+      - 보낸 글과 파일 17줄의 SHA-256이 같음(`e0591fbe…`, `cmp`로 바이트 대조)
+    - 바꾼 뒤 읽기(12:25:04Z): 함수 11개의 권한이 바꾸기 전과 같음(이미 같은 권한이었으므로 다시 적용해도 그대로)
+    - 바꾼 뒤 공격(12:25:16Z): anon 13개 `HTTP 401 42501`, authenticated 13개 `HTTP 403 42501`
+    - 데이터(12:25:32Z): 대회 8개, 「공격 시험」 대회 0개, 역할 6개 그대로. 배포 앱 순위표 HTTP 200
+    - 대화 화면 캡처는 사용자가 맡음
 - [ ] **Step 6: 비밀값이 커밋 기록에 없는지 확인**
   - 실행: `git log -p --all | findstr /C:"sb_secret_" /C:"sk-or-"`
   - 기대: 아무것도 나오지 않음

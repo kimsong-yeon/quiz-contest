@@ -24,5 +24,8 @@ Thumbs.db
 # 클로드 개인 설정(공유용 .claude/agents, .claude/skills, .claude/commands는 커밋함)
 .claude/settings.local.json
 
+# Playwright MCP가 남기는 화면 스냅숏과 콘솔 기록(Task 11 Step 4)
+.playwright-mcp/
+
 # 클로드 대화 기록과 제출용 zip - 저장소에 넣지 않음(공고 4.1절 6번)
 *.zip
