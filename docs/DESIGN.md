@@ -52,7 +52,8 @@
 | 웹 앱 | Next.js(App Router, TypeScript) |
 | 배포 | Vercel(기본 브랜치 `main` → Production) |
 | 로그인 | Supabase Auth: 깃허브 로그인, 이메일·비밀번호 로그인 |
-| 세션 | `@supabase/ssr`로 쿠키에 세션을 둠 |
+| 세션 | `@supabase/ssr`로 쿠키에 세션을 둠. 쿠키는 HttpOnly, 배포에서는 Secure(`lib/server/auth-cookie.ts`, 12/7) |
+| 보안 머리글 | `next.config.ts`: `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`(12/7) |
 | DB | Supabase Postgres(`qz_` 테이블) |
 | AI | 오픈라우터 채팅 API를 서버에서 호출(강의 6장 방식) |
 | 단위 시험 | Vitest(규칙 함수) |
@@ -305,6 +306,7 @@ DB 권한
   - 고른 답 전체를 보내고, 서버 액션이 `qz_submit_attempt`를 부름
   - `result`는 「제출: 점수 N점」 또는 「지각: 0점(제한 시간이 지났음)」
   - 이미 제출했으면 「막힘: 이미 제출함」
+  - 제출한 뒤 응시 화면에 다시 들어오면 문항과 제출 단추 없이 「막힘: 이미 제출함. 제출한 답안은 고칠 수 없습니다(점수 N점)」와 `my-answers-link`를 보임(12/7 바꿈. 전에는 「제출: 점수 N점(이미 제출함)」)
 - 화면 이탈
   - 응시 화면에서 `visibilitychange`(숨겨짐)나 `blur`(창이 포커스를 잃음)가 생기면 「벗어남」 상태로 바꾸고 1번만 셈
   - 다시 돌아오면(`focus`, 보이게 됨) 상태를 풂. 다만 화면이 보이고 포커스도 있을 때만 풂(`leaveStep`)
@@ -324,6 +326,7 @@ DB 권한
 
 - 서버가 `submitted_at`이 있고 `is_late = false`인 응시만 읽음
 - `elapsed`는 `floor((submitted_at - started_at)초)`로 계산함
+  - DB 시각 글자를 마이크로초까지 읽어 뺀 뒤 버림(`elapsedSeconds(started_at, submitted_at)`). JS `Date`로 바꾸면 0.001초 아래가 버려져 1초 많게 나올 수 있음(12/7, 사례 7)
 - 정렬: 점수 내림차순, 같으면 `elapsed` 오름차순
 - 순위: 점수와 `elapsed`가 같으면 같은 순위, 다음 순위는 건너뜀(1, 1, 3)
   - 순수 함수 `rankRows()`로 만들고 Vitest로 시험함
