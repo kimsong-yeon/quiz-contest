@@ -1232,11 +1232,16 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
       - 보고서용: 흰 여백만 잘라 냄(`report-build\trim.mjs`). 그림2만 가운데(문항 넣기 칸과 문항 1~3)를 줄이고 회색 띠에 「줄임」을 적음(`report-build\crop.mjs`)
     - 원고 반영: 2장(그림1의 「로그인」 위치를 「제목 아래」로 고침, 그림3의 이탈을 만든 방법), 8장(남은 문제 네 가지, 8.1절에 외부인 원본 출력), 9장(「네 가지」)
     - 확인하지 않음: 진행 중인 대회가 첫 화면 목록에 보이는 화면(이번 캡처 때는 진행 중인 대회가 없었음. 목록 쿼리에 거르는 조건이 없는 것은 코드로 읽음)
-- [ ] **Step 4: 저장소에 있어야 할 것 확인(3.2절 7번)**
+- [x] **Step 4: 저장소에 있어야 할 것 확인(3.2절 7번)**
   - 실행: `dir docs\PRD.md docs\DESIGN.md docs\PLAN.md docs\TEST-PLAN.md CLAUDE.md README.md db\schema.sql`
   - 실행: `dir /s /b .claude report`
   - 기대: 모두 있음
   - 12/7 중간 확인(커밋 `7ad1e93` 뒤, `git ls-files`): 위 7개 모두 커밋됨. `.claude/commands/verify.md`, `.claude/skills/evidence-log/SKILL.md`, `.claude/agents/` 2개, `report/cases.md` 있음. 보고서 PDF는 아직 없음. 마감 전에 다시 확인함
+  - 12/8 확인(깃허브 판 `origin/main` = `6240c87`, `git cat-file -s`와 `git ls-tree`, 커밋하지 않은 변경 0개)
+    - 있음(바이트): `docs/PRD.md` 16694, `docs/DESIGN.md` 27294, `docs/PLAN.md` 128305, `docs/TEST-PLAN.md` 23732, `CLAUDE.md` 3952, `README.md` 6665, `db/schema.sql` 22761
+    - `.claude/commands/verify.md`(커스텀 명령어), `.claude/skills/evidence-log/SKILL.md`, `.claude/agents/` 2개, `report/cases.md`, `report/원고/` 10개 있음
+    - `README.md` 72~80행의 표가 PRD, 설계, 구현 계획, 시험 계획, `CLAUDE.md`, 커스텀 명령어의 위치를 가리킴
+    - 보고서 PDF는 아직 없음(Step 3에서 넣음). Step 6의 제출용 zip에서 한 번 더 봄
 - [ ] **Step 5: 채점용 계정 5개로 배포 앱에 로그인해 봄**
   - 기대: 모두 로그인됨
 - [ ] **Step 6: 마감 판 만들기(4.1절 4번 ①~⑤)**
