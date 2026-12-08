@@ -1268,6 +1268,8 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 그대로 둠. 까닭: 공고 4.2절 1번은 채점용 계정으로 미리 연 대회가 남아 있어도 된다고 하고, 3.1.3항은 채점마다 새 대회를 연다고 함. 사례 3의 DB 흔적이기도 함
     - 확인하지 않음: 채점 프로그램이 자기 대회를 어떻게 찾는지
 - [ ] **Step 6: 마감 판 만들기(4.1절 4번 ①~⑤)**
+  - 12/8 정함: 사용자가 오늘(12/8) 내기로 함. 이 줄을 넣은 커밋에 `final`을 달고, 그 뒤로는 커밋하지 않음(문서 커밋도 Vercel이 다시 배포해 `build-sha`가 `final`과 달라지기 때문)
+    - 그래서 Step 6~9의 결과(태그, zip 확인, 대화 기록 내보내기, e-class 제출, DB 확인)는 이 문서에 적지 않고 대화 기록에 남김
   - `git status`. 기대: 커밋하지 않은 변경 없음
   - `git tag final`
   - `git push origin main --tags`
