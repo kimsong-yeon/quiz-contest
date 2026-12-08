@@ -1169,7 +1169,8 @@ expect(parseDrafts(JSON.stringify({ questions: [{ body: 'x', choices: ['a', 'b',
     - 내보낸 판은 빈 DB에 한 번 적용하는 글이라, 시험이 2번째로 적용할 때 `relation "qz_profiles" already exists`로 멈춤(옛 판은 `if not exists`로 다시 실행해도 되게 썼음)
     - 시험(`tests/db/schema.local.mjs`)을 1번 적용으로 고친 뒤: `결과: 통과 87, 실패 0`(옛 판과 같은 개수)
 - [x] **Step 3: 보고서 작성**
-  - 12/8 마무리(최종 PDF 48쪽, `report/보고서.pdf`. e-class용은 같은 파일을 `C:\Users\user\2601928_보고서.pdf`로 복사, SHA-256 앞 16자리 `6e930b22045b29f7`로 같음)
+  - 12/8 마무리(최종 PDF 50쪽(표제지, 목차 2쪽, 본문 47쪽), `report/보고서.pdf`. e-class용은 같은 파일을 `C:\Users\user\2601928_보고서.pdf`로 복사, SHA-256 앞 16자리 `623811fb3b1c5204`로 같음)
+    - 처음 넣은 판(`05e774c`, 48쪽, `6e930b22045b29f7`) 뒤에 사례 9를 찾아, 사용자의 「ㅇㅇ」로 7.10절과 표9 한 줄을 더하고 서론·7장·9장의 사례 수를 9로 고쳐 다시 만듦. 7.10절이 새로 가리키는 `05e774c` PLAN 1175행, `9a64e80` cases.md 205행도 열어 봄
     - 제출 일자: 사용자가 12/8에 내기로 해 표지를 「2026년 12월 8일」로 고침
     - 원고에 백틱으로 적은 16진수 45개: 커밋이 아닌 3개는 `report/cases.md` 165행의 AI 초안 행 ID 앞자리. 나머지는 모두 `main` 이력에 있음(`git merge-base --is-ancestor`)
     - 줄 번호 인용 32곳(「`파일` N행」 꼴 20곳, 그 밖의 꼴 12곳): 적힌 커밋의 파일을 `git show 커밋:파일`로 열어 그 줄이 문장의 내용과 같음을 봄
