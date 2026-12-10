@@ -19,13 +19,16 @@
   - 클로드가 이 세션에서 실행한 명령과 출력(커밋 `a524a53` 직후, 같은 셸)
 
     ```
+    (줄임: 앞의 git status 9줄, git 경고 10줄, 커밋할 파일 목록 11줄)
+    == 고치기 전 증거: 같은 셸에서 커밋과 빌드 ==
     2026-12-02 15:12:30 +0900
     a524a53 고치기 전: package.json의 "type": "commonjs" 때문에 npm run build 실패
+    15:    "type": "git",
     19:  "type": "commonjs",
     > Build error occurred
     Error: Turbopack build failed with 3 errors:
     Error: Specified module format (CommonJs) is not matching the module format of the source code (EcmaScript Modules)
-    (줄임)
+    The CommonJs module format was specified in the package.json that is affecting this source file or by using an special extension, but Ecmascript import/export syntax is used in the source code.
     ```
 
   - 고치기 전임을 보이는 것: 위 출력의 `git log -1 --oneline`(`a524a53`), 이 세션의 이름과 시각
@@ -78,6 +81,9 @@
         "_1_questionId, 0이 마지막 → 막힘: 최상급 표현(가장)이 있어 판단 기준을 적어야 합니다"
       ]
     }
+
+    (captured at origin https://quiz-contest-coral.vercel.app)
+    (줄임: 도구가 덧붙인 탭 정보)
     ```
 
   - 읽는 법: 입력 칸 `_1_` + `0` 마지막일 때만 서버가 `questionId`를 받아 승인 조건 검사까지 감. 나머지 셋은 `questionId`가 비어 첫 검사(번호 형식)에서 막힘. 12/3의 호출은 `1_` + `0` 먼저였음
@@ -88,6 +94,9 @@
     - 배포 앱, 로그인 없음(2026-12-06 19:31:51 +0900, `git log -1`: `97764a6`, 배포 `build-sha`: `97764a6`)
 
       ```
+      2026-12-06 19:31:51 +0900
+      97764a6 자료, 문항 넣기, 승인 코드(Task 7 Step 1)
+      배포 build-sha: 97764a6
       [createContest]
       "result":"막힘: 로그인이 필요합니다"
       [saveSource]
@@ -101,17 +110,32 @@
     - 로컬, 로그인 없음, `createProfile`(2026-12-06 19:32:18 +0900, `97764a6`)
 
       ```
+      2026-12-06 19:32:18 +0900
+      97764a6 자료, 문항 넣기, 승인 코드(Task 7 Step 1)
       [createProfile, 맞는 형식: 입력 칸 먼저(_1_), 0은 마지막]
       "result":"막힘: 로그인이 필요합니다"
-      행 수 { qz_profiles: 6, qz_contests: 2, qz_questions: 10, qz_attempts: 0, qz_responses: 0 }
+      행 수 {
+        qz_profiles: 6,
+        qz_contests: 2,
+        qz_questions: 10,
+        qz_attempts: 0,
+        qz_responses: 0
+      }
       ```
 
     - 배포 앱, 출제자1로 로그인, 이미 시작한 대회 B(2026-12-06T10:31:35Z, `buildSha` `97764a6`)
 
       ```
-      "approveStartedDraft": "막힘: 시작한 대회의 자료와 문항은 고칠 수 없습니다",
-      "saveQuestionStarted": "막힘: 시작한 대회의 자료와 문항은 고칠 수 없습니다",
-      "saveSourceStarted": "막힘: 시작한 대회의 자료와 문항은 고칠 수 없습니다"
+      {
+        "approveStartedDraft": "막힘: 시작한 대회의 자료와 문항은 고칠 수 없습니다",
+        "at": "2026-12-06T10:31:35.628Z",
+        "buildSha": "97764a6",
+        "saveQuestionStarted": "막힘: 시작한 대회의 자료와 문항은 고칠 수 없습니다",
+        "saveSourceStarted": "막힘: 시작한 대회의 자료와 문항은 고칠 수 없습니다"
+      }
+
+      (captured at origin https://quiz-contest-coral.vercel.app)
+      (줄임: 도구가 덧붙인 탭 정보)
       ```
 
     - Supabase MCP로 읽음(2026-12-06 10:52:03Z): 프로필 6행 가운데 가짜 프로필(`user_id` 0…0, 이름 `forged`·`우회 시험`) 0행, 대회 2개 가운데 「우회」 대회 0개
@@ -143,14 +167,22 @@
   - `ai-draft`를 누른 뒤 화면(콘솔로 읽음)
 
     ```
-    "at": "2026-12-06T11:22:03.868Z",
-    "result": "AI 초안 3개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다"
+    (줄임: 앞서 실행한 10초 기다림의 출력과 탭 정보)
+    [javascript_tool:javascript_exec] {
+      "aiButtonDisabled": false,
+      "at": "2026-12-06T11:22:03.868Z",
+      "hint": "자료 저장 AI로 문항 초안 만들기",
+      "result": "AI 초안 3개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다"
+    }
+    (줄임: 도구가 덧붙인 탭 정보)
     ```
 
   - 서버 기록(preview_logs, 11:22:49Z에 읽음)
 
     ```
+    (줄임: 터미널 색 제어 문자, 서버 시작 안내 5줄)
     - Environments: .env.local
+    (줄임: 준비 안내 2줄과 그 전 요청 기록 9줄)
      POST /contests/d4fbff4b-7aa2-4a3d-b0eb-187efdec4346 200 in 16.9s (next.js: 114ms, proxy.ts: 14ms, application-code: 16.8s)
       └─ ƒ aiDraft("d4fbff4b-7aa2-4a3d-b0eb-187efdec4346", {}) in 16436ms lib/server/actions/question.ts
     ```
@@ -177,9 +209,13 @@
     - `ai-draft`를 누른 뒤 화면(콘솔로 읽음)
 
       ```
-      "at": "2026-12-06T11:27:21.522Z",
-      "buildSha": "local",
-      "result": "실패: AI 서비스가 오류를 돌려주었습니다(HTTP 401). 아래 칸에 문항을 직접 넣어 주세요"
+      (줄임: 앞서 실행한 클릭, 기다림, 찾기의 출력과 탭 정보)
+      [javascript_tool:javascript_exec] {
+        "at": "2026-12-06T11:27:21.522Z",
+        "buildSha": "local",
+        "result": "실패: AI 서비스가 오류를 돌려주었습니다(HTTP 401). 아래 칸에 문항을 직접 넣어 주세요"
+      }
+      (줄임: 도구가 덧붙인 탭 정보)
       ```
 
     - 서버 기록: `POST /contests/d4fbff4b-7aa2-4a3d-b0eb-187efdec4346 200 in 336ms`, `aiDraft("d4fbff4b-7aa2-4a3d-b0eb-187efdec4346", {}) in 251ms`
@@ -210,17 +246,21 @@
   - 클로드가 이 세션에서 실행한 것: 배포 앱(출제자1, 대회 A 화면)의 `result`를 읽고 시험 계획 R-83의 기대를 그대로 적용함
 
     ```js
-    const words = ['제출', '지각', '막힘', '실패'];
-    const result = document.querySelector('[data-testid="result"]')?.textContent ?? null;
-    (줄임: firstWord와 testPlanR83_startsWithOneOfFour = words.some(w => result.startsWith(w)))
+    const words = ['제출', '지각', '막힘', '실패']; const result = document.querySelector('[data-testid="result"]')?.textContent ?? null; const first = result ? result.split(/[\s:.,]/)[0] : null; ({ at: new Date().toISOString(), buildSha: document.querySelector('[data-testid="build-sha"]')?.textContent, url: location.pathname, result, firstWord: first, testPlanR83_startsWithOneOfFour: result ? words.some(w => result.startsWith(w)) : null })
     ```
 
     ```
-    "at": "2026-12-06T11:41:20.913Z",
-    "buildSha": "34c01c6",
-    "firstWord": "AI",
-    "result": "AI 초안 3개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다",
-    "testPlanR83_startsWithOneOfFour": false
+    {
+      "at": "2026-12-06T11:41:20.913Z",
+      "buildSha": "34c01c6",
+      "firstWord": "AI",
+      "result": "AI 초안 3개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다",
+      "testPlanR83_startsWithOneOfFour": false,
+      "url": "/contests/d4fbff4b-7aa2-4a3d-b0eb-187efdec4346"
+    }
+
+    (captured at origin https://quiz-contest-coral.vercel.app)
+    (줄임: 도구가 덧붙인 탭 정보)
     ```
 
   - 읽는 법: 이 글은 `ai-draft` 성공(11:36:26Z 누름)의 결과임. 공고 2.6.6의 네 가지 결과(제출, 지각, 막힘, AI 초안 실패) 어디에도 해당하지 않으므로 공고에 맞음. 그런데 시험 계획 R-83대로 Task 11에서 시험하면 틀렸다고 판정됨
@@ -234,12 +274,17 @@
   - 고친 뒤 같은 글에 고친 기준을 적용함(클로드가 이 세션에서 실행)
 
     ```
-    "at": "2026-12-06T11:41:58.001Z",
-    "buildSha": "34c01c6",
-    "kind": "AI 초안 성공",
-    "result": "AI 초안 3개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다",
-    "testPlanR83_new_successNotStartingWithFour": true,
-    "testPlanR83_old_startsWithOneOfFour": false
+    {
+      "at": "2026-12-06T11:41:58.001Z",
+      "buildSha": "34c01c6",
+      "kind": "AI 초안 성공",
+      "result": "AI 초안 3개를 저장했습니다. 판단 기준, 근거 문장, 근거의 출처를 확인한 뒤 승인해야 대회에서 씁니다",
+      "testPlanR83_new_successNotStartingWithFour": true,
+      "testPlanR83_old_startsWithOneOfFour": false
+    }
+
+    (captured at origin https://quiz-contest-coral.vercel.app)
+    (줄임: 도구가 덧붙인 탭 정보)
     ```
 
 ## 사례 5: 응시 화면 이탈을 Alt+Tab 1번에 2번 셈(돌아올 때 숨겨진 채 포커스를 잠깐 받았다 잃음)
@@ -505,9 +550,34 @@
   - 고치기 전 코드에 새 시험을 넣어 실행(2026-12-07T08:33:42Z, `a491c84` + 시험 파일 2개만 바꿈): 6개 실패
 
     ```
+    2026-12-07T08:33:42Z
+    a491c84 내 답안, 순위표, 응시 목록 기록
+     M tests/rules/results.test.ts
+     M tests/rules/time.test.ts
+      - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+         × 걸린 시간은 초 단위, 소수점 아래 버림 5ms
+         × 걸린 시간은 DB 시각 글자의 마이크로초까지 빼고 나서 버림 1ms
+         × 걸린 시간: 소수점이 없거나 자리 수가 달라도 읽고, 시간대 표시를 반영함 0ms
+         × 걸린 시간: 제출이 시작보다 앞서면 0, 읽을 수 없는 글자면 오류 0ms
+         × 걸린 시간은 DB 시각의 마이크로초까지 빼고 나서 소수점 아래를 버림 8ms
+         × 걸린 시간이 마이크로초까지 다르면 다른 순위(초 단위로 같을 때만 같은 순위) 4ms
+    ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
      FAIL  tests/rules/results.test.ts > leaderboardRows(순위표의 행) > 걸린 시간은 DB 시각의 마이크로초까지 빼고 나서 소수점 아래를 버림
     AssertionError: expected 18 to be 17 // Object.is equality
-    (줄임)
+    - Expected
+    + Received
+     FAIL  tests/rules/results.test.ts > leaderboardRows(순위표의 행) > 걸린 시간이 마이크로초까지 다르면 다른 순위(초 단위로 같을 때만 같은 순위)
+    AssertionError: expected [ Array(2) ] to deeply equal [ Array(2) ]
+    - Expected
+    + Received
+     FAIL  tests/rules/time.test.ts > 대회 길이, 정답 공개, 걸린 시간, 지각 > 걸린 시간은 초 단위, 소수점 아래 버림
+    TypeError: submittedAt.getTime is not a function
+     FAIL  tests/rules/time.test.ts > 대회 길이, 정답 공개, 걸린 시간, 지각 > 걸린 시간은 DB 시각 글자의 마이크로초까지 빼고 나서 버림
+    TypeError: submittedAt.getTime is not a function
+     FAIL  tests/rules/time.test.ts > 대회 길이, 정답 공개, 걸린 시간, 지각 > 걸린 시간: 소수점이 없거나 자리 수가 달라도 읽고, 시간대 표시를 반영함
+    TypeError: submittedAt.getTime is not a function
+     FAIL  tests/rules/time.test.ts > 대회 길이, 정답 공개, 걸린 시간, 지각 > 걸린 시간: 제출이 시작보다 앞서면 0, 읽을 수 없는 글자면 오류
+    TypeError: submittedAt.getTime is not a function
           Tests  6 failed | 23 passed (29)
     ```
 
@@ -519,9 +589,18 @@
   - 고친 뒤 다시 실행(2026-12-07T08:34:26Z, `a491c84` + 고친 파일 4개. 이 상태를 그대로 `9bffce1`로 커밋함): 17, 59, 17(DB와 같음)
 
     ```
+    16:    appendFileSync(OUT, `시작 ${s} 제출 ${e} → elapsedSeconds ${elapsedSeconds(s, e)}, 순위표 elapsed ${row.elapsed}\n`)
+    2026-12-07T08:34:26Z
+    a491c84 내 답안, 순위표, 응시 목록 기록
+     M lib/rules/ranking.ts
+     M lib/rules/time.ts
+     M tests/rules/results.test.ts
+     M tests/rules/time.test.ts
+          Tests  1 passed (1)
     시작 2026-12-07T00:00:00.000900+00:00 제출 2026-12-07T00:00:18.000300+00:00 → elapsedSeconds 17, 순위표 elapsed 17
     시작 2026-12-07T00:00:00.999900+00:00 제출 2026-12-07T00:01:00.999100+00:00 → elapsedSeconds 59, 순위표 elapsed 59
     시작 2026-12-07T07:48:16.952903+00:00 제출 2026-12-07T07:48:34.637677+00:00 → elapsedSeconds 17, 순위표 elapsed 17
+    (줄임: 도구가 덧붙인 안내 1줄)
     ```
 
     - 전체 시험 107개 통과, 빌드 성공(커밋 직전 verify)
@@ -591,17 +670,23 @@
   - 고친 뒤 다시 실행한 결과(2026-12-07T14:47:58Z, 같은 명령의 `git log -1 --oneline`은 `9a64e80`, 작업 트리는 `report/cases.md`만 바뀜. 이 상태를 그대로 `09e3f21`로 커밋함)
 
     ```
+    2026-12-07T14:47:58Z
+    9a64e80 고치기 전: report/cases.md 사례 4·5·6의 줄 번호 3곳이 인용한 커밋의 실제 줄과 다름(보고서 원고 1~6장, PLAN 표제지 정보 포함)
+     M report/cases.md
     == 고친 cases.md
-    205:    - PLAN Global Constraints(`5e67e77` 24행, 고치기 전 마지막 커밋 `0443058`에서는(줄임)
-    253:    - 설계 `6981b28`(2026-12-02 14:40) `docs/DESIGN.md` 281~282행(고치기 전 마지막 커(줄임)
-    258:    - 시험 계획 `e58d01b`(2026-12-02 15:06) `docs/TEST-PLAN.md` 101행 R-50(`5dff7cd`에서(줄임)
-    294:  - 규칙을 알린 곳: 사례 5와 같음(`0e8824d`의 공고 2.2절 8번 116행, `e58d01b`(줄임)
+    204:    - 같은 내용의 PRD R-83은 `4b80fac`(2026-11-30 00:12) 158행. PRD는 내보낼 수 없�
+    205:    - PLAN Global Constraints(`5e67e77` 24행, 고치기 전 마지막 커밋 `0443058`에서는
+    253:    - 설계 `6981b28`(2026-12-02 14:40) `docs/DESIGN.md` 281~282행(고치기 전 마지막 커
+    258:    - 시험 계획 `e58d01b`(2026-12-02 15:06) `docs/TEST-PLAN.md` 101행 R-50(`5dff7cd`에서�
+    294:  - 규칙을 알린 곳: 사례 5와 같음(`0e8824d`의 공고 2.2절 8번 116행, `e58d01b`�
+    311:    - `lib/rules/attempt.ts` 76~89행(76행 `LEAVE_SETTLE_MS = 300`, 87~88행 판정): 돌아온
     == 인용한 커밋의 실제 줄
     5e67e77 PLAN 24행: - `result`의 첫 낱말: 「제출」, 「지각」, 「막힘」, 「실패」
     6981b28 DESIGN 281행:   - 응시 화면에서 `visibilitychange`(숨겨짐)나 `blur`(창이
     6981b28 DESIGN 282행:   - 다시 돌아오면(`focus`, 보이게 됨) 상태를 풂
     e58d01b TEST-PLAN 101행: | R-50 | 응시 중 다른 탭으로 갔다 오기 2번 | M,
     PLAN 16행(658bf81):   - Task 0 Step 2까지와 PRD, 설계, 구현 계획은 내보낼 수 없는 채팅에서 만들었음
+    155b2ae attempt.ts 87행:   const bounced = state.backAt !== null && nowMs - state.backAt < LEAVE_SETTLE_MS
     ```
 
   - 같은 방법으로 나머지 사례의 커밋과 줄(사례 1 `a524a53` `package.json` 19행, 사례 2 PLAN 4곳, 사례 3 `launch.json` 11~17행, 사례 4 TEST-PLAN 141행·`rule-auditor` 35행·PRD 158행·공고 242~248행, 사례 5 코드 64·69행, 사례 6 `d303c4f` 72~74행과 시험 156행, 사례 7 `time.ts` 55~57행·`ranking.ts` 39행·공고 114행)도 열어 보았고, 모두 맞았음(2026-12-07 23:4x, 이 세션)
@@ -665,6 +750,7 @@
   - 고친 뒤 다시 실행한 결과(같은 명령의 `git log -1 --oneline`은 `5156b9d`)
 
     ```
+    (줄임: git 경고와 커밋한 파일 2줄)
     2026-12-08T08:01:11Z
     5156b9d 고침: PLAN Task 12 Step 3 마무리 기록의 줄 번호 인용 수(27곳 → 32곳)와, 처음 기록 때 열지 않은 9a64e80 cases.md 3곳을 적음(사례 9)
     == PLAN 1175~1176행
@@ -719,6 +805,7 @@
   - 고친 뒤 다시 실행한 결과(같은 명령의 `git log -1 --oneline`은 `3b1f579`)
 
     ```
+    (줄임: git 경고와 커밋 결과 5줄)
     2026-12-08T08:41:56Z
     3b1f579 고침: 보고서 2장 첫 문단의 결과 글 설명을 공고 2.6.6대로 좁힘(네 결과만 그 낱말로 시작, 성공 글은 아님)
     == HEAD report/원고/02-화면.md 3행(결과 글 문장만)
@@ -756,6 +843,7 @@
     == 그 파일의 Open tabs 부분(가로 240~1340, 세로 1180~1330)을 잘라 저장
     원본 2000x1450
     저장: C:/Users/user/OneDrive/문서/보고서캡처/사례11_그림12_OpenTabs.png
+    (줄임: 도구가 덧붙인 셸 위치 안내 1줄)
     ```
 
   - 캡처 파일: `사례11_그림12_OpenTabs.png`(보고서 그림 폴더, 1100x150). 「Open tabs」 아래에 「0: 퀴즈 대회」 한 줄만 있고, 그 아래는 창의 끝임
@@ -765,6 +853,7 @@
   - 고친 뒤 다시 실행한 결과(같은 명령의 `git log -1 --oneline`은 `66f7f5a`)
 
     ```
+    (줄임: git 경고와 커밋한 파일 2줄)
     2026-12-08T08:45:06Z
     66f7f5a 고침: 보고서 5.1절의 그림12 설명을 그림대로 고침(Open tabs에는 첫째 탭만 보임, 나머지 두 탭은 창 아래로 잘림)
     == HEAD report/원고/05-MCP.md 21행(Open tabs 문장)
@@ -835,6 +924,7 @@
   - 고친 뒤 다시 실행한 결과(같은 명령의 `git log -1 --oneline`은 `57dea86`)
 
     ```
+    (줄임: git 경고와 커밋한 파일 2줄)
     2026-12-08T08:54:32Z
     57dea86 고침: 보고서 6장 표7의 호출 횟수를 대화 기록의 서로 다른 호출 수로 고침(evidence-log 7회, /verify 8회, 두 번 적힌 같은 호출은 한 번으로 셈)
     0
@@ -844,13 +934,11 @@
     == evidence-log: 2026-12-08T08:54:33Z 이전
     기록 줄 수(같은 호출이 두 번 적힌 줄 포함) 8
     서로 다른 호출 수 7
-    (줄임: 앞의 다섯 시각)
-      2026-12-08T08:40:40.884Z
-      2026-12-08T08:53:31.918Z
+    (줄임: 시각 7줄)
     == verify: 2026-12-08T08:54:33Z 이전
     기록 줄 수(같은 호출이 두 번 적힌 줄 포함) 11
     서로 다른 호출 수 8
-    (줄임: 위와 같은 여덟 시각)
+    (줄임: 시각 8줄)
     ```
 
 ## 사례 13: 보고서 7장과 사례 기록의 사례 5·6 출력 블록이 실제 도구 출력과 다름(정리하고 표시를 덧붙인 것을 원문처럼 실음)
