@@ -258,15 +258,68 @@
     - 시험 계획 `e58d01b`(2026-12-02 15:06) `docs/TEST-PLAN.md` 101행 R-50(`5dff7cd`에서는 112행): 「다른 탭으로 갔다 오기 2번 … `leave_count = 2`」(12/7 줄 번호 고침, 사례 8)
 - 나. 직접 확인한 증거(고치기 전, 배포 `build-sha` `5dff7cd`, 응시자3, 대회 「Task9 응시 확인」)
   - 사용자가 Alt+Tab으로 나갔다 오기를 2번 함. 클로드가 이 세션에서 읽은 DB 값: `"db_now":"2026-12-06 12:23:14.642245+00", "leave_count":6`
-  - 클로드가 응시 화면에 사건 기록 장치(디버깅용, 앱 코드는 바꾸지 않음)를 붙이고, 사용자가 Alt+Tab 1번을 함. 2026-12-06T12:25:27Z에 읽은 기록(시각은 붙인 때부터 초)
+  - 클로드가 응시 화면에 사건 기록 장치(디버깅용, 앱 코드는 바꾸지 않음)를 붙이고, 사용자가 Alt+Tab 1번을 함. 2026-12-06T12:25:27Z에 읽은 기록의 도구 출력 원문(`t`는 붙인 때부터 초, 탭 정보는 줄임). 「recordLeave 요청 보냄」이 88.88초와 92.23초에 두 번 나감. 처음에는 한 줄씩 정리하고 표시를 덧붙여 적었으나 12/10 원문으로 바꿈(사례 13)
 
     ```
-    83.89 window focus      vis=visible focus=true
-    88.88 recordLeave 요청 보냄 (window blur)      ← 1번째로 셈
-    89.76 visibility hidden
-    92.22 window focus      vis=hidden  focus=true
-    92.23 recordLeave 요청 보냄 (window blur)      ← 2번째로 셈
-    92.23 visibility visible
+    {
+      "at": "2026-12-06T12:25:27.120Z",
+      "ev": [
+        {
+          "focus": true,
+          "t": "83.89",
+          "vis": "visible",
+          "what": "window focus"
+        },
+        {
+          "focus": false,
+          "t": "88.88",
+          "vis": "visible",
+          "what": "recordLeave 요청 보냄"
+        },
+        {
+          "focus": false,
+          "t": "88.89",
+          "vis": "visible",
+          "what": "window blur"
+        },
+        {
+          "focus": false,
+          "t": "89.76",
+          "vis": "hidden",
+          "what": "visibility hidden"
+        },
+        {
+          "focus": true,
+          "t": "92.22",
+          "vis": "hidden",
+          "what": "window focus"
+        },
+        {
+          "focus": false,
+          "t": "92.23",
+          "vis": "hidden",
+          "what": "recordLeave 요청 보냄"
+        },
+        {
+          "focus": false,
+          "t": "92.23",
+          "vis": "hidden",
+          "what": "window blur"
+        },
+        {
+          "focus": false,
+          "t": "92.23",
+          "vis": "visible",
+          "what": "visibility visible"
+        }
+      ],
+      "focus": false,
+      "leave": "응시 화면을 8번 벗어났습니다. 이 횟수는 출제자에게 보입니다.",
+      "vis": "visible"
+    }
+
+    (captured at origin https://quiz-contest-coral.vercel.app)
+    (줄임: 도구가 덧붙인 탭 정보)
     ```
 
     - 같은 때 DB `leave_count` 8(12:25:29Z). Alt+Tab 1번에 2번 늘어남
@@ -293,15 +346,79 @@
   - 고치기 전 마지막 커밋: `d303c4f`(작업 트리 깨끗함, 12:28:19Z 푸시)
   - 규칙을 알린 곳: 사례 5와 같음(`0e8824d`의 공고 2.2절 8번 116행, `e58d01b`의 TEST-PLAN 101행 R-50)(12/7 줄 번호 고침, 사례 8)
 - 나. 직접 확인한 증거(고치기 전, 배포 `build-sha` `d303c4f`, 같은 응시)
-  - 사용자가 Alt+Tab 2번을 함. 2026-12-06T12:29:33Z에 읽은 기록(줄임)
+  - 사용자가 Alt+Tab 2번을 함. 2026-12-06T12:29:33Z에 읽은 기록의 도구 출력 원문(탭 정보는 줄임). 나간 2번은 19.12초와 24.90초의 `window blur`이고, 28.87초에 보이는 채 돌아온 뒤 0.01초 뒤인 28.88초의 `window blur`를 한 번 더 셈. 처음에는 정리한 모양으로 적었으나 12/10 원문으로 바꿈(사례 13)
 
     ```
-    19.12 window blur   vis=visible          ← 1번째 나감, 셈
-    (19.97~22.22 숨겨짐, 숨겨진 채 포커스 들어옴·나감, 보이게 됨: 세지 않음)
-    23.09 window focus  vis=visible focus=true (사용자가 클릭)
-    24.90 window blur   vis=visible          ← 2번째 나감, 셈
-    28.87 window focus  vis=visible focus=true (보이는 채 돌아옴)
-    28.88 window blur   vis=visible          ← 0.01초 뒤, 한 번 더 셈
+    {
+      "at": "2026-12-06T12:29:33.902Z",
+      "ev": [
+        {
+          "focus": true,
+          "t": "13.71",
+          "vis": "visible",
+          "what": "window focus"
+        },
+        {
+          "focus": false,
+          "t": "19.12",
+          "vis": "visible",
+          "what": "window blur"
+        },
+        {
+          "focus": false,
+          "t": "19.97",
+          "vis": "hidden",
+          "what": "visibility hidden"
+        },
+        {
+          "focus": true,
+          "t": "22.17",
+          "vis": "hidden",
+          "what": "window focus"
+        },
+        {
+          "focus": false,
+          "t": "22.18",
+          "vis": "hidden",
+          "what": "window blur"
+        },
+        {
+          "focus": false,
+          "t": "22.22",
+          "vis": "visible",
+          "what": "visibility visible"
+        },
+        {
+          "focus": true,
+          "t": "23.09",
+          "vis": "visible",
+          "what": "window focus"
+        },
+        {
+          "focus": false,
+          "t": "24.90",
+          "vis": "visible",
+          "what": "window blur"
+        },
+        {
+          "focus": true,
+          "t": "28.87",
+          "vis": "visible",
+          "what": "window focus"
+        },
+        {
+          "focus": false,
+          "t": "28.88",
+          "vis": "visible",
+          "what": "window blur"
+        }
+      ],
+      "leave": "응시 화면을 11번 벗어났습니다. 이 횟수는 출제자에게 보입니다.",
+      "sha": "d303c4f"
+    }
+
+    (captured at origin https://quiz-contest-coral.vercel.app)
+    (줄임: 도구가 덧붙인 탭 정보)
     ```
 
     - DB `leave_count` 11(12:29:36Z). 8에서 3 늘어남
@@ -314,22 +431,45 @@
   - 고친 뒤 다시 실행(배포 `155b2ae`, 12:33:20Z 배포 확인)
     - 12:46:33Z(대회 C 응시): 11에서 14로 3 늘어남. 기록에 포커스를 2.5~3.2초 잃은 구간이 3번 있었고, 0.01초 튕김 2번은 세지 않음. 사용자는 2번 했다고 했으나 이때 기록 장치가 화면 안 요소의 포커스까지 함께 적어 나간 횟수를 가를 수 없어, 이 결과는 증거로 쓰지 않음
     - 기록 장치를 창 전체 사건만 적게 고쳐, 대회 「Task9 종료 뒤 제출 확인」의 응시자3 응시에서 1번씩 끊어 다시 함(시작 값 1: 브라우저 창이 닫혀 응시 화면이 숨겨진 1번)
-    - 1번째(2026-12-06T17:36:06Z에 읽음): 숨겨진 채 돌아온 뒤 보이게 되고 0.02초 뒤 포커스를 잃음. 1번만 셈. DB `leave_count` 2(17:36:08Z)
+    - 1번째(2026-12-06T17:36:06Z에 읽음, 도구 출력 원문): 숨겨진 채 돌아온 뒤 보이게 되고 0.02초 뒤 포커스를 잃음. 1번만 셈(16.51초에 `화면횟수`가 늘지 않음). DB `leave_count` 2(17:36:08Z)
 
       ```
-      13.54 창 포커스 나감 vis=visible focus=false 화면횟수=1   ← 셈
-      14.37 화면 hidden                         화면횟수=2
-      16.45 창 포커스 들어옴 vis=hidden focus=true 화면횟수=2
-      16.49 화면 visible  vis=visible focus=true 화면횟수=2
-      16.51 창 포커스 나감 vis=visible focus=false 화면횟수=2   ← 세지 않음
+      {
+        "at": "2026-12-06T17:36:06.445Z",
+        "ev": [
+          "11.48 창 포커스 들어옴 vis=visible focus=true 화면횟수=1",
+          "13.54 창 포커스 나감 vis=visible focus=false 화면횟수=1",
+          "14.37 화면 hidden vis=hidden focus=false 화면횟수=2",
+          "16.45 창 포커스 들어옴 vis=hidden focus=true 화면횟수=2",
+          "16.49 화면 visible vis=visible focus=true 화면횟수=2",
+          "16.51 창 포커스 나감 vis=visible focus=false 화면횟수=2"
+        ],
+        "leave": "응시 화면을 2번 벗어났습니다. 이 횟수는 출제자에게 보입니다.",
+        "sha": "155b2ae"
+      }
+
+      (captured at origin https://quiz-contest-coral.vercel.app)
+      (줄임: 도구가 덧붙인 탭 정보)
       ```
 
-    - 2번째(17:38:44Z에 읽음): 사례 6과 같은 순서(보이는 채 돌아와 같은 순간 포커스를 잃음). 1번만 셈. DB `leave_count` 3(17:38:46Z)
+    - 2번째(17:38:44Z에 읽음, 도구 출력 원문): 사례 6과 같은 순서(보이는 채 돌아와 같은 순간 포커스를 잃음). 1번만 셈(174.69초에 `화면횟수`가 늘지 않음). DB `leave_count` 3(17:38:46Z)
 
       ```
-      167.89 창 포커스 나감 vis=visible focus=false 화면횟수=2  ← 셈
-      174.69 창 포커스 들어옴 vis=visible focus=true 화면횟수=3
-      174.69 창 포커스 나감 vis=visible focus=false 화면횟수=3  ← 세지 않음
+      {
+        "at": "2026-12-06T17:38:44.317Z",
+        "ev": [
+          "---- 2번째 시작 2026-12-06T17:36:18.468Z",
+          "166.74 창 포커스 들어옴 vis=visible focus=true 화면횟수=2",
+          "167.89 창 포커스 나감 vis=visible focus=false 화면횟수=2",
+          "174.69 창 포커스 들어옴 vis=visible focus=true 화면횟수=3",
+          "174.69 창 포커스 나감 vis=visible focus=false 화면횟수=3"
+        ],
+        "leave": "응시 화면을 3번 벗어났습니다. 이 횟수는 출제자에게 보입니다.",
+        "sha": "155b2ae"
+      }
+
+      (captured at origin https://quiz-contest-coral.vercel.app)
+      (줄임: 도구가 덧붙인 탭 정보)
       ```
 
     - Alt+Tab 2번에 2번 늘어남(1 → 3). 응시 화면 글: 「응시 화면을 3번 벗어났습니다. 이 횟수는 출제자에게 보입니다.」
