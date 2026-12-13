@@ -30,7 +30,7 @@ Supabase MCP는 읽기 전용(`read_only=true`)으로 연결해, 클로드가 �
 
 ## 5.3 클로드에게 시켜 Supabase MCP로 접근 설정을 바꾼 화면
 
-접근 설정을 바꾸는 작업으로는 운영 DB의 함수 실행 권한을 `db/schema.sql`대로 다시 확정하는 SQL 17줄을 적용하게 했다. 이 SQL은 권한을 회수한 뒤 다시 부여했다. 이 17줄은 당시 `db/schema.sql`(커밋 `fee911d`)의 513~529행이었다. 서버가 호출하는 함수(`qz_submit_attempt`, `qz_increment_leave`, `qz_norm`)는 `service_role`만 실행할 수 있게 하고, 트리거 함수 8개는 누구도 직접 실행하지 못하게 했다. 이 변경에는 쓰기가 가능한 Supabase MCP(`supabase-write`)를 잠시 따로 연결해 사용했다. 그림14와 같이 클로드가 "함수 권한 SQL 17줄을 Supabase에 적용해도 될까요?"라고 묻고, 사용자가 "해"라고 답한 뒤에 실행했다. 결과는 빈 결과(`[]`)로 오류가 없었다. 보낸 SQL은 파일의 17줄과 바이트 단위로 같았다(SHA-256 `e0591fbe…`).
+접근 설정을 바꾸는 작업으로는 운영 DB의 함수 실행 권한을 `db/schema.sql`대로 다시 확정하는 SQL 17줄을 적용하게 했다. 이 SQL은 권한을 회수한 뒤 다시 부여했다. 이 17줄은 당시 `db/schema.sql`(커밋 `fee911d`)의 513~529행이었다. 서버가 호출하는 함수 2개(`qz_submit_attempt`, `qz_increment_leave`)와 트리거 T8이 쓰는 보조 함수 `qz_norm`은 `service_role`만 실행할 수 있게 하고, 트리거 함수 8개는 누구도 직접 실행하지 못하게 했다. 이 변경에는 쓰기가 가능한 Supabase MCP(`supabase-write`)를 잠시 따로 연결해 사용했다. 그림14와 같이 클로드가 "함수 권한 SQL 17줄을 Supabase에 적용해도 될까요?"라고 묻고, 사용자가 "해"라고 답한 뒤에 실행했다. 결과는 빈 결과(`[]`)로 오류가 없었다. 보낸 SQL은 파일의 17줄과 바이트 단위로 같았다(SHA-256 `e0591fbe…`).
 
 그림: 캡처3_Supabase_권한바꿈_b_보고서용.webp | 그림14. 사용자의 승인을 받고 Supabase MCP로 함수 권한을 다시 적용한 대화 화면 | 15.5
 
